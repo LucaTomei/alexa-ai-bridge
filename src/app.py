@@ -538,7 +538,7 @@ def gestisci(d, t_req=None):
         q = APERTURE[nome][1 if L.attuale() == "en" else 0] + " " + q
     if not q:
         return risposta(L.t("ripeti"), L.t("ripeti_breve"), attr)
-    if not q_sino and q.strip().lower().strip("?!. ") in PAROLE_ATTESA:
+    if not q_sino and q.strip().lower().strip("?!. ") in PAROLE_ATTESA and pendente(sid):
         return chiedi_risposta(sid, attr, resta())
     if CODE_RELAY_URL and nome not in APERTURE:
         _r = _gestisci_codice(q, uid, sid, attr, d, resta)
@@ -589,7 +589,8 @@ def _warmup():
     except Exception:
         pass
 
-threading.Thread(target=_warmup, daemon=True, name="warmup").start()
+if llm.CONTROLLO > 0:
+    threading.Thread(target=_warmup, daemon=True, name="warmup").start()
 
 if CODE_RELAY_URL:
     def _relay_startup_check():
