@@ -308,7 +308,8 @@ def alexa():
 
         @staticmethod
         def said(r):
-            return r["response"].get("outputSpeech", {}).get("ssml", "")[7:-8]
+            ssml = r["response"].get("outputSpeech", {}).get("ssml", "")[7:-8]
+            return re.sub(r'\s*<break[^>]*/>\s*', ' ', ssml).strip()
     return Alexa()
 
 

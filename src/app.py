@@ -538,7 +538,7 @@ def gestisci(d, t_req=None):
         q = APERTURE[nome][1 if L.attuale() == "en" else 0] + " " + q
     if not q:
         return risposta(L.t("ripeti"), L.t("ripeti_breve"), attr)
-    if q.strip().lower().strip("?!. ") in PAROLE_ATTESA:
+    if not q_sino and q.strip().lower().strip("?!. ") in PAROLE_ATTESA:
         return chiedi_risposta(sid, attr, resta())
     if CODE_RELAY_URL and nome not in APERTURE:
         _r = _gestisci_codice(q, uid, sid, attr, d, resta)
