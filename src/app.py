@@ -31,7 +31,7 @@ if not os.environ.get("SKILL_ID", "").strip():
     raise SystemExit("SKILL_ID is not set: copy .env.example to .env and fill it in (see docs/setup.md)")
 
 SKILL_ID = os.environ["SKILL_ID"].strip()
-MAXH = 6
+MAXH = max(1, int(os.environ.get("HISTORY_TURNS") or "8"))
 
 def sistema():
     return os.environ.get("SYSTEM_PROMPT") or L.t("system")
@@ -179,16 +179,25 @@ def impara(domanda, risposta):
 def pulisci(t):
     t = L.NOTA_AZIONI.sub("", t)
     t = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ufffe\uffff]", " ", t)   # not allowed in SSML: Alexa would refuse the answer
-    t = re.sub(r"[*_#`>|]+", "", t)
+    t = re.sub(r"https?://\S+", "", t)   # URLs read poorly aloud ("https colon slash slash...")
+    t = re.sub(r"[*_~#`>|\\]+", "", t)
     t = re.sub(r"\s+", " ", t).strip()
     if len(t) > 700:
-        t = t[:700].rsplit(" ", 1)[0] + "."
+        end = max((m.end() for m in re.finditer(r"[.!?]\s", t[:700])), default=None)
+        t = t[:end].rstrip() if end and end > 300 else t[:700].rsplit(" ", 1)[0] + "."
     return t
 
+_PAUSA_SSML = re.compile(r'(?<=[.!?])\s+(?=[A-ZÁÉÍÓÚÀÈÌÒÙÄÖÜ])')
+
+def _ssml(testo):
+    """Wrap in SSML with 250 ms breaks at sentence boundaries for more natural Alexa TTS."""
+    parts = _PAUSA_SSML.split(testo)
+    return '<speak>%s</speak>' % ' <break time="250ms"/> '.join(escape(p) for p in parts if p)
+
 def risposta(testo, ascolta=None, attr=None, fine=False):
-    r = {"outputSpeech": {"type": "SSML", "ssml": "<speak>%s</speak>" % escape(testo)}, "shouldEndSession": fine}
+    r = {"outputSpeech": {"type": "SSML", "ssml": _ssml(testo)}, "shouldEndSession": fine}
     if ascolta and not fine:
-        r["reprompt"] = {"outputSpeech": {"type": "SSML", "ssml": "<speak>%s</speak>" % escape(ascolta)}}
+        r["reprompt"] = {"outputSpeech": {"type": "SSML", "ssml": _ssml(ascolta)}}
     return {"version": "1.0", "sessionAttributes": attr or {}, "response": r}
 
 # ---------- slow answers: the model keeps working in the background, the user asks "allora?" (so?) to hear it
@@ -198,24 +207,38 @@ CONSERVA = 900                                                # pending answers 
 PAROLE_ATTESA = L.PAROLE_ATTESA
 _lavori, _lock = {}, threading.Lock()
 
-def pendente(uid):
-    """The pending job of this user, if any and not older than CONSERVA."""
+def pendente(sid):
+    """The pending job for this session, if any and not older than CONSERVA."""
     with _lock:
-        lav = _lavori.get(uid)
+        lav = _lavori.get(sid)
         if lav and time.time() - lav["t"] > CONSERVA:
-            del _lavori[uid]
+            del _lavori[sid]
             return None
         return lav
 
-def scarta(uid, lav):
-    """Forget this job, but only if it is still the user's current one (another Echo may have asked since)."""
+def pendente_uid(uid):
+    """Scan for any pending job by userId (used at LaunchRequest to surface a cross-session background job)."""
     with _lock:
-        if _lavori.get(uid) is lav:
-            del _lavori[uid]
+        now = time.time()
+        expired = [k for k, v in _lavori.items() if now - v["t"] > CONSERVA]
+        for k in expired:
+            del _lavori[k]
+        return next((v for v in _lavori.values() if v.get("uid") == uid), None)
+
+def scarta(lav):
+    """Forget this job, but only if it is still the current one for its session."""
+    with _lock:
+        if _lavori.get(lav["sid"]) is lav:
+            del _lavori[lav["sid"]]
 
 def utente(d):
     return ((d.get("session") or {}).get("user") or {}).get("userId") \
         or d.get("context", {}).get("System", {}).get("user", {}).get("userId") or "anonimo"
+
+def sid_lavoro(d):
+    """Session-scoped key for _lavori: prevents collisions between simultaneous invocations from the same account."""
+    sid = (d.get("session") or {}).get("sessionId")
+    return sid if sid else utente(d)
 
 def calcola(lav):
     t0 = lav["t"]
@@ -224,6 +247,8 @@ def calcola(lav):
     memoria.imposta_prova(lav["uid"] == "e2e-test")
     casa.azzera_azioni()
     try:
+        q = lav["hist"][-1]["content"] if lav["hist"] else ""
+        log.debug("query: %.200s", q)
         r = pulisci(ask_llm(lav["hist"], timeout=TIMEOUT_LUNGO))
         if not r and casa.azioni_fatte():
             r = L.t("fatto")  # the actions ran: asking again could repeat them (a toggle would undo itself)
@@ -231,6 +256,7 @@ def calcola(lav):
             log.info("risposta vuota, riprovo")
             r = pulisci(ask_llm(lav["hist"], timeout=TIMEOUT_LUNGO))
         if r:
+            log.debug("response: %.200s", r)
             lav["risposta"] = r
             lav["azioni"] = casa.azioni_fatte()
             log.info("domanda risposta in %.1f s", time.time() - t0)
@@ -259,20 +285,20 @@ def persona(d):
     """The personId of the voice Alexa recognised (voice profiles and skill personalization), or None."""
     return ((d.get("context") or {}).get("System", {}).get("person") or {}).get("personId")
 
-def avvia(uid, hist, chi=None):
-    lav = {"hist": hist, "evento": threading.Event(), "risposta": None, "errore": None, "t": time.time(), "uid": uid,
-           "lingua": L.attuale(), "persona": chi}
+def avvia(sid, uid, hist, chi=None):
+    lav = {"sid": sid, "hist": hist, "evento": threading.Event(), "risposta": None, "errore": None, "t": time.time(),
+           "uid": uid, "lingua": L.attuale(), "persona": chi}
     with _lock:
         for k in [k for k, v in _lavori.items() if time.time() - v["t"] > CONSERVA]:
             del _lavori[k]
-        _lavori[uid] = lav
+        _lavori[sid] = lav
     threading.Thread(target=calcola, args=(lav,), daemon=True).start()
     return lav
 
-def consegna(uid, lav, attr, inizio=""):
+def consegna(lav, attr, inizio=""):
     with _lock:
-        if _lavori.get(uid) is lav:
-            del _lavori[uid]
+        if _lavori.get(lav["sid"]) is lav:
+            del _lavori[lav["sid"]]
     if lav["risposta"]:
         nota = ("\n[%s: %s]" % (L.t("azioni"), "; ".join(lav["azioni"]))) if lav.get("azioni") else ""
         attr["h"] = (lav["hist"] + [{"role": "assistant", "content": lav["risposta"] + nota}])[-MAXH:]
@@ -284,12 +310,12 @@ def ancora(attr, prima_volta):
         return risposta(L.t("penso"), L.t("vuoi_risposta"), attr)
     return risposta(L.t("penso_ancora"), L.t("vuoi_risposta"), attr)
 
-def chiedi_risposta(uid, attr, resta):
-    lav = pendente(uid)
+def chiedi_risposta(sid, attr, resta):
+    lav = pendente(sid)
     if not lav:
         return risposta(L.t("nessuna_attesa"), L.t("cosa_vuoi"), attr)
     if lav["evento"].wait(timeout=max(resta, 0)):
-        return consegna(uid, lav, attr)
+        return consegna(lav, attr)
     return ancora(attr, False)
 
 
@@ -301,13 +327,14 @@ def gestisci(d, t_req=None):
     tipo = rq.get("type")
     attr = (d.get("session") or {}).get("attributes") or {}
     uid = utente(d)
+    sid = sid_lavoro(d)
     if tipo == "LaunchRequest":
-        lav = pendente(uid)
+        lav = pendente_uid(uid)
         finito = bool(lav) and lav["evento"].is_set()     # read once: the job may finish meanwhile
         if finito and lav["risposta"]:
-            return consegna(uid, lav, attr, L.t("risposta_prima"))
+            return consegna(lav, attr, L.t("risposta_prima"))
         if finito:
-            scarta(uid, lav)    # failed in the background: forget it, or a later "si'" would hear the error
+            scarta(lav)    # failed in the background: forget it, or a later "si'" would hear the error
         elif lav:
             return risposta(L.t("penso_prima"), L.t("cosa_fare"), attr)
         return risposta(L.t("benvenuto"), L.t("cosa_vuoi"), attr)
@@ -322,7 +349,7 @@ def gestisci(d, t_req=None):
         return risposta(L.t("ciao"), fine=True)
     if nome == "AMAZON.HelpIntent":
         return risposta(L.t("aiuto"), L.t("cosa_vuoi"), attr)
-    lav = pendente(uid)
+    lav = pendente(sid)
     in_sospeso = lav is not None
     q_sino = None
     if nome == "AMAZON.YesIntent" and not in_sospeso:
@@ -330,9 +357,9 @@ def gestisci(d, t_req=None):
     elif nome == "AMAZON.NoIntent" and not in_sospeso:
         q_sino = L.t("no")
     elif nome in ("AttesaIntent", "AMAZON.YesIntent"):
-        return chiedi_risposta(uid, attr, resta())
+        return chiedi_risposta(sid, attr, resta())
     if nome == "AMAZON.NoIntent" and not q_sino:
-        scarta(uid, lav)
+        scarta(lav)
         return risposta(L.t("va_bene"), L.t("cosa_vuoi"), attr)
     if nome not in ("AskIntent", "FraseBreveIntent") and nome not in APERTURE and not q_sino:
         return risposta(L.t("non_capito") + L.t("aiuto"), L.t("cosa_vuoi"), attr)
@@ -342,11 +369,11 @@ def gestisci(d, t_req=None):
         q = APERTURE[nome][1 if L.attuale() == "en" else 0] + " " + q
     if not q:
         return risposta(L.t("ripeti"), L.t("ripeti_breve"), attr)
-    if q.strip().lower().strip("?!. ") in PAROLE_ATTESA and in_sospeso:
-        return chiedi_risposta(uid, attr, resta())
-    lav = avvia(uid, (attr.get("h") or [])[-MAXH:] + [{"role": "user", "content": q}], persona(d))
+    if q.strip().lower().strip("?!. ") in PAROLE_ATTESA:
+        return chiedi_risposta(sid, attr, resta())
+    lav = avvia(sid, uid, (attr.get("h") or [])[-MAXH:] + [{"role": "user", "content": q}], persona(d))
     if lav["evento"].wait(timeout=max(resta(), 0)):
-        return consegna(uid, lav, attr)
+        return consegna(lav, attr)
     log.info("risposta lenta: la tengo da parte")
     return ancora(attr, True)
 
@@ -379,6 +406,17 @@ def alexa():
     return jsonify(gestisci(d, t_req))
 
 llm.avvia_controllo()
+
+
+def _warmup():
+    time.sleep(5)
+    try:
+        llm.chiedi(sistema(), [{"role": "user", "content": "hi"}], [], None, timeout=20, silenzioso=True)
+        log.info("warmup: model pre-loaded")
+    except Exception:
+        pass
+
+threading.Thread(target=_warmup, daemon=True, name="warmup").start()
 
 
 @app.get("/health")
