@@ -185,6 +185,9 @@ CAMPI = [
     ("BRAVE_URL", "avanzate", "text", None, ("Endpoint Brave", "Vuoto: l'API ufficiale."), ("Brave endpoint", "Empty: the official API.")),
     ("TAVILY_URL", "avanzate", "text", None, ("Endpoint Tavily", "Vuoto: l'API ufficiale."), ("Tavily endpoint", "Empty: the official API.")),
     ("NOTIFY_TELEGRAM_URL", "avanzate", "text", None, ("Endpoint Telegram", "Vuoto: l'API ufficiale."), ("Telegram endpoint", "Empty: the official API.")),
+    ("CODE_RELAY_URL", "avanzate", "text", None,
+     ("URL relay codice", "Es. http://host.docker.internal:8091. Vuoto: modalità codice disattivata."),
+     ("Code relay URL", "E.g. http://host.docker.internal:8091. Empty: code mode disabled.")),
 ]
 GRUPPI = {"alexa": ("Alexa", "Alexa"), "modello": ("Modello", "Model"),
           **{"riserva%d" % n: ("Modello %d (di riserva)" % n, "Model %d (fallback)" % n) for n in range(2, 6)},
@@ -213,7 +216,8 @@ PREDEFINITI_TESTO = {
     "HA_VIETATO": ("solo la lista incorporata", "the built-in list only"),
     "SYSTEM_PROMPT": ("le regole incluse", "the built-in rules"), "ISTRUZIONI_TURNO": ("quelle incluse", "the built-in ones"),
     "HA_UA": ("lo user agent generale", "the general user agent"),
-    "SEARXNG_URL": ("nessuno", "none"), "HOME_CITY": ("nessuna", "none"), "HOME_REGION": ("nessuna", "none"),
+    "SEARXNG_URL": ("nessuno", "none"), "CODE_RELAY_URL": ("nessuno: modalità codice spenta", "none: code mode disabled"),
+    "HOME_CITY": ("nessuna", "none"), "HOME_REGION": ("nessuna", "none"),
     "HOME_COUNTRY": ("nessuno", "none"), "HA_URL": ("nessuno: strumenti casa spenti", "none: home tools off"),
     "LLM_API_KEY": ("nessuna", "none"), "BRAVE_API_KEY": ("nessuna", "none"), "TAVILY_API_KEY": ("nessuna", "none"),
     "HA_TOKEN": ("nessuno: strumenti casa spenti", "none: home tools off"),
@@ -236,7 +240,7 @@ LIMITI = {"LLM_MAX_TOKENS": (1, 200000, True), "ATTESA_MAX": (1, 7.5, False), "L
           "MEMORIA_RECENTI": (0, 20, True), "MEMORIA_GIORNI": (1, 365, True)}
 # endpoints the service sends keys and tokens to: only http(s), never file:// or other schemes
 URL = ("LLM_BASE_URL", "HA_URL", "SEARXNG_URL", "BRAVE_URL", "TAVILY_URL", "NOTIFY_TELEGRAM_URL", "NOTIFY_NTFY_URL",
-       "NOTIFY_GOTIFY_URL", "NOTIFY_WEBHOOK_URL") + tuple("LLM_%d_BASE_URL" % n for n in range(2, 6))
+       "NOTIFY_GOTIFY_URL", "NOTIFY_WEBHOOK_URL", "CODE_RELAY_URL") + tuple("LLM_%d_BASE_URL" % n for n in range(2, 6))
 # notifications: the events that can send one (the first four are the default)
 EVENTI_NOTIFICHE = ("confermate", "bloccate", "automazioni", "modelli", "azioni", "errori", "memoria", "pannello")
 EVENTI_PREDEFINITI = 4

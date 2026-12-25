@@ -32,6 +32,37 @@ if not os.environ.get("SKILL_ID", "").strip():
 
 SKILL_ID = os.environ["SKILL_ID"].strip()
 MAXH = max(1, int(os.environ.get("HISTORY_TURNS") or "8"))
+CODE_RELAY_URL = os.environ.get("CODE_RELAY_URL", "").rstrip("/")
+
+# code-mode: coding-intent detection word sets
+_CODE_VERBS = frozenset({"create", "build", "write", "generate", "implement", "make",
+                          "scaffold", "refactor", "add", "fix", "update", "delete", "remove"})
+_CODE_NOUNS = frozenset({"endpoint", "route", "api", "function", "class", "module",
+                          "component", "migration", "schema", "controller", "service",
+                          "model", "file", "script", "app", "test", "database", "table",
+                          "feature", "interface", "type", "hook", "plugin", "config",
+                          "button", "form", "page", "menu", "authentication", "auth",
+                          "login", "register", "signup", "profile", "dashboard",
+                          "notification", "webhook", "socket", "queue", "cache",
+                          "middleware", "validator", "task", "job", "worker",
+                          "handler", "event", "repository", "command", "deploy"})
+_QUESTION_WORDS = frozenset({"how", "why", "what", "when", "where", "which", "who",
+                               "is", "are", "does", "can", "could", "would", "should",
+                               "do", "did"})
+
+_proyectos_cache = {}
+_proyectos_ts    = 0.0
+_proyecto_activo = {}   # uid → {"name": str, "path": str}
+_ACTIVE_PROJECT_FILE = "/data/active_project.json"
+
+def _load_active_projects():
+    try:
+        with open(_ACTIVE_PROJECT_FILE, encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return {}
+
+_proyecto_activo.update(_load_active_projects())
 
 def sistema():
     return os.environ.get("SYSTEM_PROMPT") or L.t("system")
@@ -246,24 +277,27 @@ def calcola(lav):
     memoria.imposta_persona(lav.get("persona"))
     memoria.imposta_prova(lav["uid"] == "e2e-test")
     casa.azzera_azioni()
-    try:
-        q = lav["hist"][-1]["content"] if lav["hist"] else ""
-        log.debug("query: %.200s", q)
-        r = pulisci(ask_llm(lav["hist"], timeout=TIMEOUT_LUNGO))
-        if not r and casa.azioni_fatte():
-            r = L.t("fatto")  # the actions ran: asking again could repeat them (a toggle would undo itself)
-        elif not r:
-            log.info("risposta vuota, riprovo")
+    if lav.get("code_relay"):
+        _calcola_codice(lav)
+    else:
+        try:
+            q = lav["hist"][-1]["content"] if lav["hist"] else ""
+            log.debug("query: %.200s", q)
             r = pulisci(ask_llm(lav["hist"], timeout=TIMEOUT_LUNGO))
-        if r:
-            log.debug("response: %.200s", r)
-            lav["risposta"] = r
-            lav["azioni"] = casa.azioni_fatte()
-            log.info("domanda risposta in %.1f s", time.time() - t0)
-        else:
-            lav["errore"] = "risposta vuota"
-    except Exception as e:
-        lav["errore"] = str(e)[:200]
+            if not r and casa.azioni_fatte():
+                r = L.t("fatto")  # the actions ran: asking again could repeat them (a toggle would undo itself)
+            elif not r:
+                log.info("risposta vuota, riprovo")
+                r = pulisci(ask_llm(lav["hist"], timeout=TIMEOUT_LUNGO))
+            if r:
+                log.debug("response: %.200s", r)
+                lav["risposta"] = r
+                lav["azioni"] = casa.azioni_fatte()
+                log.info("domanda risposta in %.1f s", time.time() - t0)
+            else:
+                lav["errore"] = "risposta vuota"
+        except Exception as e:
+            lav["errore"] = str(e)[:200]
     if lav["errore"]:
         log.warning("modello: %s (%.1f s)", lav["errore"], time.time() - t0)
         notifiche.notifica("errori", L.t("n_errore") % lav["errore"][:150])
@@ -274,8 +308,104 @@ def calcola(lav):
         log.warning("admin: history not saved (%s)", e)
     finally:
         lav["evento"].set()                        # whatever happens, the answer is never stuck
-    if lav["risposta"] and lav["uid"] != "e2e-test":
+    if not lav.get("code_relay") and lav["risposta"] and lav["uid"] != "e2e-test":
         impara(lav["hist"][-1]["content"], lav["risposta"])
+
+def _relay_json(url, data=None, timeout=10):
+    """HTTP GET or POST to the relay service, return parsed JSON."""
+    try:
+        body = json.dumps(data).encode() if data is not None else None
+        headers = {"Content-Type": "application/json"} if body else {}
+        req = urllib.request.Request(url, data=body, headers=headers)
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return json.loads(r.read())
+    except Exception as e:
+        raise RuntimeError("relay: %s" % e) from e
+
+def get_proyectos():
+    global _proyectos_cache, _proyectos_ts
+    if CODE_RELAY_URL and time.time() - _proyectos_ts > 300:
+        try:
+            data = _relay_json(CODE_RELAY_URL + "/projects", timeout=3)
+            if isinstance(data, dict):
+                _proyectos_cache = {k.lower(): v for k, v in data.items()}
+                _proyectos_ts = time.time()
+        except Exception as e:
+            log.debug("get_proyectos: %s", e)
+    return _proyectos_cache
+
+def get_active_project(uid):
+    return _proyecto_activo.get(uid)
+
+def set_active_project(uid, name, path):
+    _proyecto_activo[uid] = {"name": name, "path": path}
+    try:
+        with open(_ACTIVE_PROJECT_FILE, "w", encoding="utf-8") as f:
+            json.dump(_proyecto_activo, f)
+    except Exception as e:
+        log.debug("save active projects: %s", e)
+
+def detecta_intento_codice(q):
+    words = re.sub(r"[^a-z ]", " ", q.lower()).split()
+    if words and words[0] in _QUESTION_WORDS:
+        return False
+    ws = set(words)
+    return bool(ws & _CODE_VERBS and ws & _CODE_NOUNS)
+
+def detecta_cambio_proyecto(q):
+    """Return (name, path) if utterance is a project-switch command, else None."""
+    q_low = q.lower().strip()
+    patterns = [
+        r"\bswitch to\s+(\w+)",
+        r"\bwork on\s+(\w+)",
+        r"\bopen\s+(\w+)\s+project",
+        r"\bchange to\s+(\w+)",
+        r"\bset project\s+(?:to\s+)?(\w+)",
+        r"\buse\s+(\w+)\s+project",
+        r"\b(\w+)\s+project\s*$",
+    ]
+    for pat in patterns:
+        m = re.search(pat, q_low)
+        if m:
+            name = m.group(1)
+            proyectos = get_proyectos()
+            if name in proyectos:
+                return (name, proyectos[name])
+            for key in proyectos:
+                if name in key or key in name:
+                    return (key, proyectos[key])
+    return None
+
+def detecta_query_proyecto(q):
+    q_low = q.lower()
+    return any(p in q_low for p in ["what project", "which project", "current project",
+                                     "what are we working", "what am i working"])
+
+def _calcola_codice(lav):
+    cmd, cwd = lav["code_cmd"], lav["code_cwd"]
+    try:
+        data = _relay_json(CODE_RELAY_URL + "/run", {"cmd": cmd, "cwd": cwd}, timeout=15)
+        job_id = data["job_id"]
+    except Exception as e:
+        lav["errore"] = str(e)
+        return
+    deadline = lav["t"] + TIMEOUT_LUNGO
+    while time.time() < deadline:
+        try:
+            result = _relay_json(CODE_RELAY_URL + "/result/" + job_id, timeout=10)
+        except Exception:
+            time.sleep(5)
+            continue
+        status = result.get("status")
+        if status == "done":
+            lav["risposta"] = pulisci(result.get("summary") or "Done.")
+            log.info("code job done in %.1f s: %s", time.time() - lav["t"], lav["risposta"][:80])
+            return
+        if status == "error":
+            lav["errore"] = result.get("error") or "Claude Code error"
+            return
+        time.sleep(5)
+    lav["errore"] = "Claude Code timed out after %ds" % int(TIMEOUT_LUNGO)
 
 # intents whose opening word Alexa removes but the model needs: it is put back ("ricordati" + "che il sabato...")
 APERTURE = {"RicordaIntent": ("ricordati", "remember"), "TiRicordiIntent": ("ti ricordi", "do you remember"),
@@ -295,14 +425,29 @@ def avvia(sid, uid, hist, chi=None):
     threading.Thread(target=calcola, args=(lav,), daemon=True).start()
     return lav
 
+def avvia_codice(sid, uid, cmd, cwd, chi=None):
+    lav = {"sid": sid, "hist": [{"role": "user", "content": cmd}],
+           "evento": threading.Event(), "risposta": None, "errore": None, "t": time.time(),
+           "uid": uid, "lingua": L.attuale(), "persona": chi,
+           "code_relay": True, "code_cmd": cmd, "code_cwd": cwd, "azioni": []}
+    with _lock:
+        for k in [k for k, v in _lavori.items() if time.time() - v["t"] > CONSERVA]:
+            del _lavori[k]
+        _lavori[sid] = lav
+    threading.Thread(target=calcola, args=(lav,), daemon=True).start()
+    return lav
+
 def consegna(lav, attr, inizio=""):
     with _lock:
         if _lavori.get(lav["sid"]) is lav:
             del _lavori[lav["sid"]]
     if lav["risposta"]:
-        nota = ("\n[%s: %s]" % (L.t("azioni"), "; ".join(lav["azioni"]))) if lav.get("azioni") else ""
-        attr["h"] = (lav["hist"] + [{"role": "assistant", "content": lav["risposta"] + nota}])[-MAXH:]
+        if not lav.get("code_relay"):
+            nota = ("\n[%s: %s]" % (L.t("azioni"), "; ".join(lav["azioni"]))) if lav.get("azioni") else ""
+            attr["h"] = (lav["hist"] + [{"role": "assistant", "content": lav["risposta"] + nota}])[-MAXH:]
         return risposta(inizio + lav["risposta"], L.t("altro"), attr)
+    if lav.get("code_relay") and lav.get("errore"):
+        return risposta("Claude Code ran into a problem: " + pulisci(lav["errore"])[:100], L.t("cosa_vuoi"), attr)
     return risposta(L.t("fallita"), L.t("cosa_vuoi"), attr)
 
 def ancora(attr, prima_volta):
@@ -318,6 +463,30 @@ def chiedi_risposta(sid, attr, resta):
         return consegna(lav, attr)
     return ancora(attr, False)
 
+
+def _gestisci_codice(q, uid, sid, attr, d, resta):
+    """Route code-mode voice commands. Returns a response dict, or None to fall through to the LLM."""
+    switch = detecta_cambio_proyecto(q)
+    if switch:
+        name, path = switch
+        set_active_project(uid, name, path)
+        return risposta("Now working on %s." % name, L.t("cosa_vuoi"), attr)
+    if detecta_query_proyecto(q):
+        p = get_active_project(uid)
+        pname = p["name"] if p else "no project selected"
+        return risposta("Active project: %s." % pname, L.t("cosa_vuoi"), attr)
+    if detecta_intento_codice(q):
+        p = get_active_project(uid)
+        if not p:
+            return risposta(
+                "Please set a project first. Say: switch to, followed by your project name.",
+                L.t("cosa_vuoi"), attr)
+        lav = avvia_codice(sid, uid, q, p["path"], persona(d))
+        if lav["evento"].wait(timeout=max(resta(), 0)):
+            return consegna(lav, attr)
+        log.info("code job lento: lo tengo da parte")
+        return ancora(attr, True)
+    return None
 
 def gestisci(d, t_req=None):
     t_req = t_req or time.time()
@@ -371,6 +540,10 @@ def gestisci(d, t_req=None):
         return risposta(L.t("ripeti"), L.t("ripeti_breve"), attr)
     if q.strip().lower().strip("?!. ") in PAROLE_ATTESA:
         return chiedi_risposta(sid, attr, resta())
+    if CODE_RELAY_URL and nome not in APERTURE:
+        _r = _gestisci_codice(q, uid, sid, attr, d, resta)
+        if _r is not None:
+            return _r
     lav = avvia(sid, uid, (attr.get("h") or [])[-MAXH:] + [{"role": "user", "content": q}], persona(d))
     if lav["evento"].wait(timeout=max(resta(), 0)):
         return consegna(lav, attr)
@@ -417,6 +590,16 @@ def _warmup():
         pass
 
 threading.Thread(target=_warmup, daemon=True, name="warmup").start()
+
+if CODE_RELAY_URL:
+    def _relay_startup_check():
+        time.sleep(3)
+        try:
+            _relay_json(CODE_RELAY_URL + "/health", timeout=3)
+            log.info("code relay: online at %s", CODE_RELAY_URL)
+        except Exception:
+            log.warning("code relay: unreachable at %s — run start_relay.bat to enable code mode", CODE_RELAY_URL)
+    threading.Thread(target=_relay_startup_check, daemon=True, name="relay-check").start()
 
 
 @app.get("/health")
