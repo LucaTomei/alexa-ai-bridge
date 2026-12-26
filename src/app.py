@@ -314,8 +314,20 @@ def calcola(lav):
     if not lav.get("code_relay") and lav["risposta"] and lav["uid"] != "e2e-test":
         impara(lav["hist"][-1]["content"], lav["risposta"])
 
+class _RelayHTTPError(RuntimeError):
+    """Relay returned a non-2xx status. Carries .http_code and .description for structured error handling."""
+    def __init__(self, code, reason, description=""):
+        msg = "relay: HTTP %d %s" % (code, reason)
+        if description:
+            msg += ": " + description
+        super().__init__(msg)
+        self.http_code = code
+        self.description = description
+
+
 def _relay_json(url, data=None, timeout=10, method=None):
-    """HTTP request to the relay service, return parsed JSON. Re-raises HTTPError for callers that need the status code."""
+    """HTTP request to the relay service, return parsed JSON.
+    Raises _RelayHTTPError (a RuntimeError subclass) on non-2xx with .http_code/.description set."""
     try:
         body = json.dumps(data).encode() if data is not None else None
         headers = {"Content-Type": "application/json"} if body else {}
@@ -323,8 +335,13 @@ def _relay_json(url, data=None, timeout=10, method=None):
         req = urllib.request.Request(url, data=body, headers=headers, method=m)
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return json.loads(r.read())
-    except urllib.error.HTTPError:
-        raise
+    except urllib.error.HTTPError as e:
+        description = ""
+        try:
+            description = json.loads(e.read()).get("description", "")
+        except Exception:
+            pass
+        raise _RelayHTTPError(e.code, e.reason, description) from e
     except Exception as e:
         raise RuntimeError("relay: %s" % e) from e
 
@@ -392,30 +409,24 @@ def _esegui_gestisci_progetti(argomenti):
             return ("Project '%s' added at %s%s. "
                     "Say 'switch to %s' to start working on it.") % (
                         data["name"], data["path"], created, data["name"])
-        except urllib.error.HTTPError as e:
-            if e.code == 409:
-                return "A project named '%s' already exists. Use a different name or remove it first." % nome
-            if e.code == 400:
-                try:
-                    msg = json.loads(e.read()).get("description", "")
-                except Exception:
-                    msg = ""
-                return "Cannot add project: %s" % (msg or "invalid request")
-            return "Relay error %d while adding project." % e.code
         except RuntimeError as e:
-            return "Relay unreachable: %s" % e
+            code = getattr(e, "http_code", None)
+            if code == 409:
+                return "A project named '%s' already exists. Use a different name or remove it first." % nome
+            if code == 400:
+                return "Cannot add project: %s" % (getattr(e, "description", None) or "invalid request")
+            return str(e)
 
     if azione == "rimuovi":
         try:
             data = _relay_json(CODE_RELAY_URL + "/projects/" + nome, timeout=10, method="DELETE")
             _proyectos_ts = 0
             return "Project '%s' removed (was at %s)." % (nome, data.get("path", "?"))
-        except urllib.error.HTTPError as e:
-            if e.code == 404:
-                return "Project '%s' not found. Use 'lista' to see available projects." % nome
-            return "Relay error %d while removing project." % e.code
         except RuntimeError as e:
-            return "Relay unreachable: %s" % e
+            code = getattr(e, "http_code", None)
+            if code == 404:
+                return "Project '%s' not found. Use 'lista' to see available projects." % nome
+            return str(e)
 
     return "Unknown action '%s'. Use aggiungi, rimuovi, or lista." % azione
 

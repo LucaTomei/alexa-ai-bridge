@@ -108,6 +108,14 @@ def _run_job(job, cmd, cwd):
         log.warning("job %s error: %s", job["id"][:8], e)
 
 
+@app.errorhandler(Exception)
+def _json_error(e):
+    """Return all errors as JSON so callers can read the description."""
+    code = getattr(e, "code", 500)
+    desc = getattr(e, "description", str(e))
+    return jsonify(description=str(desc)), code
+
+
 @app.get("/health")
 def health():
     return jsonify(ok=True, claude=CLAUDE_EXE, projects=list(_load_projects().keys()))
@@ -181,7 +189,10 @@ def add_project():
             abort(409, description="project '%s' already exists at %s" % (name, projects[name]))
         created = not os.path.isdir(path)
         if created:
-            os.makedirs(path, exist_ok=True)
+            try:
+                os.makedirs(path, exist_ok=True)
+            except OSError as exc:
+                abort(400, "cannot create directory '%s': %s" % (path, exc.strerror))
         projects[name] = path
         _save_projects(projects)
 
