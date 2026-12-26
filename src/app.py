@@ -3,7 +3,7 @@
 Verifies every request from Amazon (signature, certificate chain, timestamp, skill ID), asks the model
 (Anthropic Messages API or any OpenAI-compatible endpoint, see llm.py) and speaks the answer.
 See docs/ for the full design. User-facing strings are Italian: the skill is it-IT."""
-import os, re, json, time, base64, hashlib, logging, posixpath, threading, urllib.request, warnings
+import os, re, json, time, base64, hashlib, logging, posixpath, threading, urllib.error, urllib.request, warnings
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 from urllib.parse import urlsplit
@@ -180,6 +180,8 @@ def esegui_strumento(nome, argomenti):
         return web.cerca(argomenti.get("query", ""), WEB if WEB not in (None, "native") else WEB_CLIENT)
     if nome in memoria.NOMI_STRUMENTI:
         return memoria.esegui(nome, argomenti)
+    if nome == "gestisci_progetti" and CODE_RELAY_URL:
+        return _esegui_gestisci_progetti(argomenti)
     return casa.esegui_strumento(nome, argomenti)
 
 def ask_llm(history, timeout=60):
@@ -189,7 +191,8 @@ def ask_llm(history, timeout=60):
     turno = hashlib.sha256(json.dumps(history, sort_keys=True, default=str).encode()).hexdigest()   # same for a retry
     casa.imposta_domanda(ultima if isinstance(ultima, str) else "", chiesto, turno)
     fatte = len(casa.azioni_fatte())    # actions of this request only: a reused thread may still hold older ones
-    altri = (casa.strumenti() if casa.ATTIVO else []) + memoria.strumenti()
+    relay_tools = _relay_strumenti() if CODE_RELAY_URL else []
+    altri = (casa.strumenti() if casa.ATTIVO else []) + memoria.strumenti() + relay_tools
     strumenti = ([web.strumento()] if WEB not in (None, "native") else []) + altri
     nativo = web.NATIVO if WEB == "native" else None
     # a fallback model of the other format: Claude's native search only works with Claude
@@ -311,16 +314,111 @@ def calcola(lav):
     if not lav.get("code_relay") and lav["risposta"] and lav["uid"] != "e2e-test":
         impara(lav["hist"][-1]["content"], lav["risposta"])
 
-def _relay_json(url, data=None, timeout=10):
-    """HTTP GET or POST to the relay service, return parsed JSON."""
+def _relay_json(url, data=None, timeout=10, method=None):
+    """HTTP request to the relay service, return parsed JSON. Re-raises HTTPError for callers that need the status code."""
     try:
         body = json.dumps(data).encode() if data is not None else None
         headers = {"Content-Type": "application/json"} if body else {}
-        req = urllib.request.Request(url, data=body, headers=headers)
+        m = method or ("POST" if body is not None else "GET")
+        req = urllib.request.Request(url, data=body, headers=headers, method=m)
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return json.loads(r.read())
+    except urllib.error.HTTPError:
+        raise
     except Exception as e:
         raise RuntimeError("relay: %s" % e) from e
+
+def _relay_strumenti():
+    """Tool definition for project management, included in the LLM call when the relay is active."""
+    return [{
+        "name": "gestisci_progetti",
+        "description": (
+            "Add, remove, or list Claude Code projects. Only call this when the user explicitly asks to "
+            "manage the project list (e.g. 'add a project', 'remove project X', 'list my projects'). "
+            "Do NOT call for coding tasks or general questions."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "azione": {
+                    "type": "string",
+                    "enum": ["aggiungi", "rimuovi", "lista"],
+                    "description": "aggiungi=add new project, rimuovi=remove existing, lista=show all"
+                },
+                "nome": {
+                    "type": "string",
+                    "description": (
+                        "Project name: lowercase letters, digits, hyphens only (e.g. 'my-app', 'limpiomx'). "
+                        "Required for aggiungi and rimuovi. Convert spaces and special chars before passing."
+                    )
+                },
+                "percorso": {
+                    "type": "string",
+                    "description": (
+                        "Absolute path to the project directory on the host (e.g. 'C:/Users/marce/MyApp'). "
+                        "Optional for aggiungi when a default root is configured. Omit for rimuovi and lista."
+                    )
+                }
+            },
+            "required": ["azione"]
+        }
+    }]
+
+
+def _esegui_gestisci_progetti(argomenti):
+    """Handle the gestisci_progetti tool call: add/remove/list projects via the relay."""
+    global _proyectos_ts
+    azione = (argomenti.get("azione") or "").strip()
+    nome   = re.sub(r"[^a-z0-9_-]", "", (argomenti.get("nome") or "").strip().lower())
+    percorso = (argomenti.get("percorso") or "").strip()
+
+    if azione == "lista":
+        _proyectos_ts = 0  # force refresh so the list is always current
+        progetti = get_proyectos()
+        if not progetti:
+            return "No projects configured yet."
+        lines = ["Projects:"] + ["  %s → %s" % (k, v) for k, v in sorted(progetti.items())]
+        return "\n".join(lines)
+
+    if not nome:
+        return "Project name is required."
+
+    if azione == "aggiungi":
+        try:
+            data = _relay_json(CODE_RELAY_URL + "/projects",
+                               {"name": nome, "path": percorso or None}, timeout=10)
+            _proyectos_ts = 0
+            created = " (directory created)" if data.get("created") else ""
+            return ("Project '%s' added at %s%s. "
+                    "Say 'switch to %s' to start working on it.") % (
+                        data["name"], data["path"], created, data["name"])
+        except urllib.error.HTTPError as e:
+            if e.code == 409:
+                return "A project named '%s' already exists. Use a different name or remove it first." % nome
+            if e.code == 400:
+                try:
+                    msg = json.loads(e.read()).get("description", "")
+                except Exception:
+                    msg = ""
+                return "Cannot add project: %s" % (msg or "invalid request")
+            return "Relay error %d while adding project." % e.code
+        except RuntimeError as e:
+            return "Relay unreachable: %s" % e
+
+    if azione == "rimuovi":
+        try:
+            data = _relay_json(CODE_RELAY_URL + "/projects/" + nome, timeout=10, method="DELETE")
+            _proyectos_ts = 0
+            return "Project '%s' removed (was at %s)." % (nome, data.get("path", "?"))
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                return "Project '%s' not found. Use 'lista' to see available projects." % nome
+            return "Relay error %d while removing project." % e.code
+        except RuntimeError as e:
+            return "Relay unreachable: %s" % e
+
+    return "Unknown action '%s'. Use aggiungi, rimuovi, or lista." % azione
+
 
 def get_proyectos():
     global _proyectos_cache, _proyectos_ts

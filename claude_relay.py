@@ -13,8 +13,9 @@ from flask import Flask, request, jsonify, abort
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("claude-relay")
 
-PORT = int(os.environ.get("RELAY_PORT", "8091"))
+PORT         = int(os.environ.get("RELAY_PORT", "8091"))
 PROJECTS_FILE = Path(__file__).parent / "projects.json"
+DEFAULT_ROOT  = os.environ.get("CODE_DEFAULT_ROOT", "").rstrip("/\\")
 JOB_TTL  = 900   # keep results 15 min
 MAX_JOBS = 5     # max concurrent CC processes
 JOB_TIMEOUT = 300  # kill CC after 5 min
@@ -23,6 +24,7 @@ CLAUDE_EXE = shutil.which("claude") or shutil.which("claude.cmd") or "claude"
 
 _jobs  = {}
 _jlock = threading.Lock()
+_plock = threading.Lock()   # protects projects.json reads/writes
 
 app = Flask(__name__)
 
@@ -32,6 +34,10 @@ def _load_projects():
         return json.loads(PROJECTS_FILE.read_text(encoding="utf-8"))
     except Exception:
         return {}
+
+
+def _save_projects(projects):
+    PROJECTS_FILE.write_text(json.dumps(projects, indent=2, ensure_ascii=False), encoding="utf-8")
 
 
 def _cleanup(jobs):
@@ -148,6 +154,52 @@ def result(job_id):
     if not job:
         abort(404, "job not found (may have expired)")
     return jsonify(job)
+
+
+@app.post("/projects")
+def add_project():
+    body = request.get_json(force=True, silent=True) or {}
+    raw_name = (body.get("name") or "").strip().lower()
+    name = re.sub(r"[^a-z0-9_-]", "", raw_name)
+    path = (body.get("path") or "").strip()
+
+    if not name:
+        abort(400, description="'name' is required (lowercase letters, digits, hyphens)")
+    if not re.match(r"^[a-z0-9]", name):
+        abort(400, description="name must start with a letter or digit")
+
+    if not path:
+        if not DEFAULT_ROOT:
+            abort(400, description="'path' is required — set CODE_DEFAULT_ROOT in start_relay.bat to enable auto-path")
+        path = os.path.join(DEFAULT_ROOT, name)
+
+    path = os.path.abspath(path)
+
+    with _plock:
+        projects = _load_projects()
+        if name in projects:
+            abort(409, description="project '%s' already exists at %s" % (name, projects[name]))
+        created = not os.path.isdir(path)
+        if created:
+            os.makedirs(path, exist_ok=True)
+        projects[name] = path
+        _save_projects(projects)
+
+    log.info("project added: %s -> %s%s", name, path, " (dir created)" if created else "")
+    return jsonify(ok=True, name=name, path=path, created=created)
+
+
+@app.delete("/projects/<name>")
+def remove_project(name):
+    with _plock:
+        projects = _load_projects()
+        if name not in projects:
+            abort(404, description="project '%s' not found" % name)
+        path = projects.pop(name)
+        _save_projects(projects)
+
+    log.info("project removed: %s (was %s)", name, path)
+    return jsonify(ok=True, removed=name, path=path)
 
 
 if __name__ == "__main__":
