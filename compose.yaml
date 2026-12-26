@@ -55,7 +55,27 @@ services:
       - ./deploy/searxng:/etc/searxng
     mem_limit: 512m
 
+  # Optional WhatsApp gateway for the messages by voice:  docker compose --profile whatsapp up -d
+  # needs WHATSAPP_KEY (a long random value) and WHATSAPP_URL=http://waha:3000 in .env, then the admin page, Messaggi tab,
+  # shows the QR code to scan (see docs/messages.md). No published port: only the bridge talks to it.
+  waha:
+    image: ${WAHA_IMAGE:-devlikeapro/waha:gows}   # on ARM (Raspberry Pi...): devlikeapro/waha:gows-arm
+    container_name: alexa-ai-bridge-waha
+    profiles: ["whatsapp"]
+    restart: unless-stopped
+    environment:
+      - WAHA_API_KEY=${WHATSAPP_KEY:-}
+      - WHATSAPP_DEFAULT_ENGINE=GOWS
+      - WHATSAPP_RESTART_ALL_SESSIONS=True     # linked again by itself after a restart (name of the setting: old and new)
+      - WAHA_RESTART_ALL_SESSIONS=True
+      - WAHA_DASHBOARD_ENABLED=false
+      - WHATSAPP_SWAGGER_ENABLED=false
+    volumes:
+      - waha_data:/app/.sessions       # the linked session: whoever reads it can use your WhatsApp
+    mem_limit: 512m
+
 volumes:
+  waha_data:
   bridge_data:
   caddy_data:
   caddy_config:

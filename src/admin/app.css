@@ -331,3 +331,18 @@ main { margin-left: 228px; padding: 30px 40px 60px; max-width: 1140px; min-width
 .voce .azioni { display: flex; gap: 14px; margin-top: 8px; }
 .link.danger { color: var(--bad); }
 #memoria input[type="search"] { width: 100%; margin-bottom: 10px; }
+
+/* messages: settings and channels side by side, the address book below */
+.messaggi-voce > .area-rubrica { grid-column: 1 / -1; }
+.messaggi-voce input[type="text"], .messaggi-voce select { width: 100%; min-width: 0; }
+.msg-interruttori { display: grid; gap: 10px; margin-bottom: 8px; }
+.msg-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); gap: 10px 12px; margin-bottom: 14px; }
+.msg-form > .azioni { grid-column: 1 / -1; flex-wrap: wrap; margin: 0; font-size: 13px; }
+.msg-form > .azioni:empty { display: none; }
+.msg-campo { display: grid; gap: 4px; min-width: 0; font-weight: 500; }
+.msg-campo > span { font-size: 12.5px; color: var(--muted); }
+.msg-azioni { grid-column: 1 / -1; display: flex; gap: 8px 12px; align-items: center; flex-wrap: wrap; }
+.canale > .msg-azioni, .canale > .stato-testo.small, .msg-qr { flex-basis: 100%; margin: 0; }
+.msg-qr { font-size: 13px; }
+.msg-qr img { display: block; background: #fff; padding: 10px; border-radius: 8px; image-rendering: pixelated; }
+.messaggi-voce .voce .azioni { flex-wrap: wrap; }

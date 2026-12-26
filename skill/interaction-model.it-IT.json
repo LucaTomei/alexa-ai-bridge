@@ -276,6 +276,47 @@
           ]
         },
         {
+          "name": "MandaIntent",
+          "slots": [
+            {
+              "name": "query",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "manda {query}",
+            "invia {query}",
+            "mandare {query}",
+            "inviare {query}"
+          ]
+        },
+        {
+          "name": "ScriviIntent",
+          "slots": [
+            {
+              "name": "query",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "scrivi {query}",
+            "scrivere {query}"
+          ]
+        },
+        {
+          "name": "AvvisaIntent",
+          "slots": [
+            {
+              "name": "query",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "avvisa {query}",
+            "avverti {query}"
+          ]
+        },
+        {
           "name": "AttesaIntent",
           "slots": [],
           "samples": [

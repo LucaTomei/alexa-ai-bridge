@@ -21,6 +21,7 @@ test notification and shows the latest ones with their result; tokens and addres
 | `azioni` | every command sent to Home Assistant, even one light (they can be many) | |
 | `errori` | Alexa could not answer: the model is unreachable, the key is wrong… | |
 | `memoria` | the assistant [learned](memory.md) something new about the people at home | |
+| `messaggi` | a [message dictated to Alexa](messages.md) left, or could not (who, not what) | |
 | `pannello` | admin page: a login, too many wrong passwords (the client is blocked), the password changed, settings saved, *log out everywhere* | |
 
 Nothing about home actions is ever sent for the **test chat** of the admin page, whose home actions are only

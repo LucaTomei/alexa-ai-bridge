@@ -349,7 +349,7 @@ All variables go in `.env`. Only `SKILL_ID`, `LLM_BASE_URL` and `LLM_MODEL` are 
 | `LANGUAGE` | `auto` | Language of the assistant: `auto` (the language the Echo speaks), `it` or `en` |
 | `PUBLIC_HOST` | `alexa.example.com` | DNS name used by the bundled Caddy (`--profile caddy`) |
 | `BRIDGE_VERSION` | `latest` (`.env.example` sets `1`) | Image version to run: `latest`, a major (`1`) or an exact version (`1.0.0`) |
-| `COMPOSE_PROFILES` | – | Optional containers started by `docker compose up`, e.g. `caddy,searxng` |
+| `COMPOSE_PROFILES` | – | Optional containers started by `docker compose up`, e.g. `caddy,searxng,whatsapp` |
 | `LLM_API` | `anthropic` if the URL is api.anthropic.com, else `openai` | Wire format: `anthropic` or `openai` (OpenAI-compatible) |
 | `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` | – | Endpoint, key (empty for local models) and model ([examples](providers.md)) |
 | `LLM_MAX_TOKENS` | `1024` | Max tokens per answer |
@@ -384,6 +384,10 @@ All variables go in `.env`. Only `SKILL_ID`, `LLM_BASE_URL` and `LLM_MODEL` are 
 | `MEMORIA`, `MEMORIA_AUTO` | `1`, `1` | [Memory](memory.md): remember the people at home; learn by itself after every answer |
 | `MEMORIA_MAX`, `MEMORIA_RECENTI`, `MEMORIA_GIORNI` | `100`, `4`, `7` | Facts kept at most; exchanges of earlier conversations read again, and for how many days |
 | `MEMORIA_ISTRUZIONI` | lasting facts about the people at home | What the memory should learn |
+| `MSG_ATTIVI`, `MSG_CONFERMA`, `MSG_MAX_ORA`, `MSG_FIRMA` | `1`, `1`, `20`, – | [Messages by voice](messages.md): on, only after a spoken yes, at most per hour, signature (`{nome}`: who is speaking) |
+| `MSG_TELEGRAM_TOKEN` | `NOTIFY_TELEGRAM_TOKEN` | Telegram bot that writes the messages |
+| `WHATSAPP_TIPO`, `WHATSAPP_URL`, `WHATSAPP_KEY`, `WHATSAPP_SESSIONE` | `waha`, –, –, `default` | WhatsApp gateway (`waha` or `evolution`), its address, API key and session |
+| `WAHA_IMAGE` | `devlikeapro/waha:gows` | Image of the bundled gateway (`--profile whatsapp`); on ARM `devlikeapro/waha:gows-arm` |
 | `SYSTEM_PROMPT`, `ISTRUZIONI_TURNO` | built-in voice rules, in the language of the request | Override the instructions (then in one language only) |
 | `ADMIN_PASSWORD` | – | Turns the [admin page](admin.md) on (12 characters or more) |
 | `ADMIN_HISTORY` | `100` | Questions kept in the admin page history; `0` turns it off |

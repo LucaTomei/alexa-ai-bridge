@@ -36,8 +36,9 @@ from the repository), paste it in the JSON Editor of each language, **Save** and
 
 | Intent | Samples | What the service does |
 |---|---|---|
-| `AskIntent` | `{query}` after one of **169 carrier phrases** (186 in English) | sends the question to the model |
+| `AskIntent` | `{query}` after one of **169 carrier phrases** (185 in English) | sends the question to the model |
 | `RicordaIntent`, `TiRicordiIntent`, `DimenticaIntent`, `PresentaIntent` | `{query}` after *ricordati / ricorda*, *ti ricordi*, *dimentica*, *mi chiamo* (*remember*, *do you remember*, *forget*, *my name is*) | puts the opening word back (Alexa removes it) and sends the sentence to the model, for the [memory](memory.md) |
+| `MandaIntent`, `ScriviIntent`, `AvvisaIntent` | `{query}` after *manda / invia*, *scrivi*, *avvisa / avverti* (*send / text*, *write*, *notify*) | the same, for the [messages](messages.md) |
 | `FraseBreveIntent` | `{frase}`, a custom type with **71 short phrases** | sends the phrase to the model, with the conversation |
 | `AttesaIntent` | *allora, hai finito, sei pronto, quindi…* | delivers a pending slow answer |
 | `AMAZON.YesIntent` | built-in | delivers a pending answer, otherwise sends *"sì"* to the model (confirmations) |

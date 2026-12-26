@@ -219,7 +219,6 @@
             "remind me {query}",
             "guess {query}",
             "imagine {query}",
-            "write {query}",
             "create {query}",
             "plan {query}",
             "choose {query}",
@@ -286,6 +285,43 @@
           ],
           "samples": [
             "my name is {query}"
+          ]
+        },
+        {
+          "name": "MandaIntent",
+          "slots": [
+            {
+              "name": "query",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "send {query}",
+            "text {query}"
+          ]
+        },
+        {
+          "name": "ScriviIntent",
+          "slots": [
+            {
+              "name": "query",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "write {query}"
+          ]
+        },
+        {
+          "name": "AvvisaIntent",
+          "slots": [
+            {
+              "name": "query",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "notify {query}"
           ]
         },
         {

@@ -62,6 +62,8 @@ These are real conversations in the Alexa developer console simulator, which sen
 - 🧠 **Memory**: it remembers you and the people you live with from one conversation to the next, learns by
   itself, knows who is speaking with Alexa voice profiles; everything visible and editable from the admin page,
   never passwords or codes ([details](docs/memory.md)).
+- 💬 **Messages by voice**: *"manda un messaggio ad Anna: arrivo tardi"* on WhatsApp or Telegram, only to the people in
+  your address book and only after a spoken yes ([details](docs/messages.md)).
 - 🗣️ **Free-form conversation**: ask anything. Follow-ups like *"and what if I don't have parmesan?"* keep the
   context.
 - ⏱️ **No more "the skill took too long"**:
@@ -216,6 +218,7 @@ All sixteen, with their fixes, are in [docs/lessons-learned.md](docs/lessons-lea
 │   ├── web_search.py       # native search (Claude) or SearXNG / Brave / Tavily (any model)
 │   ├── home_tools.py       # Home Assistant tools with allow-lists and server-side confirmation
 │   ├── memoria.py          # memory: facts, recognised voices, earlier exchanges, learning by itself
+│   ├── messaggi.py         # messages by voice: address book, WhatsApp (WAHA, Evolution API), Telegram
 │   ├── notifiche.py        # notifications: Home Assistant app, Telegram, ntfy, Gotify, webhook
 │   ├── lingua.py           # every text of the assistant, in Italian and English
 │   ├── admin.py · admin/   # admin page: status, history, test chat, home rules, settings, system, log

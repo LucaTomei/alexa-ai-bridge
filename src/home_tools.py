@@ -76,6 +76,13 @@ def azzera_azioni():
 def azioni_fatte():
     return list(getattr(_tl, "azioni", []))
 
+def registra_azione(descrizione):
+    """Something was done that another model must never repeat (a message sent...): also kept in the history."""
+    _tl.azioni = getattr(_tl, "azioni", []) + [descrizione]
+
+def simulazione():
+    return bool(getattr(_tl, "simula", False))
+
 def imposta_simulazione(attiva):
     """Test chat of the admin page: every check runs, but no command is sent to Home Assistant."""
     _tl.simula = bool(attiva)

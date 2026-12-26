@@ -222,6 +222,64 @@ TESTI = {
                    "%sQuestion: %s\nAnswer: %s\n\nAnswer with a JSON array of the new facts this exchange teaches, each "
                    "{\"fatto\": \"short sentence\", \"persona\": \"name or empty\", \"sostituisce\": \"id of a fact it "
                    "replaces or empty\"}. If there is nothing new: []."),
+    # ---- messages by voice
+    "usa_messaggi": (" Puoi scrivere su WhatsApp e Telegram alle persone in rubrica con invia_messaggio, solo quando chi parla lo "
+                     "chiede. Se manca il destinatario o il testo, chiedilo. Scrivi il messaggio come lo scriverebbe chi parla, "
+                     "in prima persona, senza cambiarne il senso.",
+                     " You can write on WhatsApp and Telegram to the people in the address book with invia_messaggio, only when the "
+                     "speaker asks for it. If the recipient or the text is missing, ask. Write the message as the speaker would, "
+                     "in the first person, without changing its meaning."),
+    "msg_desc": ("Invia un messaggio WhatsApp o Telegram a una persona della rubrica.",
+                 "Send a WhatsApp or Telegram message to a person in the address book."),
+    "msg_desc_conferma": (" Chiamalo prima senza confermato, leggi all'utente destinatario e testo e chiedi se va bene; solo dopo "
+                          "il suo si' richiamalo identico con confermato=true.",
+                          " First call it without confermato, read the recipient and the text to the user and ask whether it is "
+                          "right; only after their yes call it again, unchanged, with confermato=true."),
+    "msg_dest_desc": ("Nome della persona, uno di questi: ", "Name of the person, one of these: "),
+    "msg_testo_desc": ("Il testo da inviare, senza saluti aggiunti.", "The text to send, without added greetings."),
+    "msg_canale_desc": ("Solo se l'utente ne nomina uno.", "Only if the user names one."),
+    "msg_conferma": ("SERVE CONFERMA. Messaggio %s per %s: \"%s\". Leggilo all'utente e chiedi se va bene, non e' ancora partito: "
+                     "solo dopo il suo si' richiama invia_messaggio con gli stessi dati e confermato=true.",
+                     "CONFIRMATION NEEDED. %s message for %s: \"%s\". Read it to the user and ask whether it is right, it has not "
+                     "been sent yet: only after their yes call invia_messaggio again with the same data and confermato=true."),
+    "msg_inviato": ("Messaggio %s inviato a %s.", "%s message sent to %s."),
+    "msg_incerto": ("Il servizio %s non ha risposto in tempo: il messaggio a %s forse e' partito, forse no. Dillo all'utente e non "
+                    "riprovare da solo.",
+                    "The %s service did not answer in time: the message to %s may or may not have been sent. Tell the user and do "
+                    "not try again by yourself."),
+    "msg_fallito": ("Messaggio NON inviato: %s ha risposto \"%s\".", "Message NOT sent: %s answered \"%s\"."),
+    "msg_gia": ("Questo messaggio e' gia' partito un momento fa: non l'ho inviato di nuovo.",
+                "This message was already sent a moment ago: it was not sent again."),
+    "msg_troppi": ("Messaggio NON inviato: raggiunto il massimo di messaggi per quest'ora.",
+                   "Message NOT sent: the maximum number of messages for this hour was reached."),
+    "msg_vuoto": ("Manca il testo: chiedi all'utente cosa scrivere.", "The text is missing: ask the user what to write."),
+    "msg_lungo": ("Messaggio troppo lungo: al massimo %d caratteri.", "Message too long: at most %d characters."),
+    "msg_ambiguo": ("Piu' persone con questo nome: %s. Chiedi all'utente quale.", "Several people have this name: %s. Ask the user which one."),
+    "msg_sconosciuto": ("%s non e' in rubrica: i contatti si aggiungono dalla scheda Messaggi del pannello.",
+                        "%s is not in the address book: contacts are added in the Messages tab of the admin page."),
+    "msg_forse": (" Nomi simili: %s. Chiedi all'utente se intendeva uno di questi.",
+                  " Similar names: %s. Ask the user whether they meant one of these."),
+    "msg_canale": ("%s non si puo' raggiungere su %s. Canali possibili: %s.", "%s cannot be reached on %s. Possible channels: %s."),
+    "msg_irraggiungibile": ("%s e' in rubrica, ma il canale del suo recapito non e' configurato.",
+                            "%s is in the address book, but the channel of their contact is not set up."),
+    "msg_spenti": ("I messaggi a voce sono spenti.", "Messages by voice are off."),
+    "msg_tempo": ("nessuna risposta in tempo", "no answer in time"),
+    "msg_risposta_strana": ("risposta inattesa", "unexpected answer"),
+    "msg_sessione_assente": ("sessione non ancora creata", "session not created yet"),
+    "msg_prova": ("Messaggio di prova da Alexa AI Bridge: funziona!", "Test message from Alexa AI Bridge: it works!"),
+    "msg_senza_nome": ("Scrivi il nome del contatto.", "Type the name of the contact."),
+    "msg_numero": ("Numero WhatsApp non valido: serve il prefisso internazionale, es. +39 333 1234567.",
+                   "Invalid WhatsApp number: the international prefix is needed, e.g. +44 7700 900123."),
+    "msg_chat": ("Chat ID di Telegram non valido: è un numero, lo trovi con \"Chi ha scritto al bot\".",
+                 "Invalid Telegram chat ID: it is a number, find it with \"Who wrote to the bot\"."),
+    "msg_senza_recapito": ("Serve almeno un recapito: numero WhatsApp o chat ID di Telegram.",
+                           "At least one is needed: a WhatsApp number or a Telegram chat ID."),
+    "msg_non_trovato": ("Contatto non trovato, o canale non configurato.", "Contact not found, or channel not set up."),
+    "msg_troppi_contatti": ("La rubrica è piena: al massimo %s contatti.", "The address book is full: at most %s contacts."),
+    "msg_nome_usato": ("\"%s\" è già il nome di un altro contatto.", "\"%s\" is already the name of another contact."),
+    "n_messaggio": ("Messaggio %s inviato a %s.", "%s message sent to %s."),
+    "n_messaggio_no": ("Messaggio %s per %s non inviato: %s.", "%s message for %s not sent: %s."),
+    "n_messaggio_forse": ("Messaggio %s per %s: nessuna risposta, forse non è partito.", "%s message for %s: no answer, it may not have been sent."),
     "n_memoria": ("Ho imparato: %s", "Learned: %s"),
     # ---- automations created by voice
     "usa_automazioni": (" Puoi anche creare automazioni di Home Assistant con crea_automazione: trova prima gli entity_id con "

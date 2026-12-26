@@ -188,6 +188,27 @@ const TESTI = {
     "mem.scambi": "Conversazioni recenti", "mem.scambi_desc": "Le ultime domande e risposte che l'assistente rilegge.",
     "mem.scambi_nessuno": "Nessuna conversazione salvata.", "mem.scambi_svuota": "Cancella",
     "mem.salvato": "Salvato.", "mem.dimenticato": "Dimenticato.",
+    "nev.messaggi": "Messaggi a voce", "nevd.messaggi": "Un messaggio WhatsApp o Telegram dettato ad Alexa è partito, o non ci è riuscito.",
+    "tab.messaggi": "Messaggi",
+    "sub.messaggi": "Scrivi su WhatsApp e Telegram a voce: \"manda un messaggio ad Anna: arrivo tardi\". L'assistente può scrivere solo ai contatti di questa pagina.",
+    "msg.generale": "Messaggi a voce", "msg.attivi": "L'assistente può inviare messaggi", "msg.conferma": "Rileggi e chiedi un sì prima di inviare",
+    "msg.conferma_no": "Senza conferma un messaggio capito male parte subito, e non si può annullare.",
+    "msg.max": "Al massimo all'ora", "msg.firma": "Firma (facoltativa)", "msg.firma_ph": "es. Inviato con Alexa da {nome}",
+    "msg.firma_desc": "Aggiunta in fondo a ogni messaggio. {nome} è chi sta parlando, se Alexa riconosce la voce; altrimenti la firma non si mette.",
+    "msg.canali": "Canali", "msg.verifica": "Verifica", "msg.configura": "Configura", "msg.pronto": "Pronto", "msg.non_pronto": "Non collegato",
+    "msg.whatsapp_desc": "Scrive dal tuo numero, con un gateway che tieni acceso tu (WAHA o Evolution API).",
+    "msg.telegram_desc": "Scrive un tuo bot: chi riceve deve prima aprirlo e premere Avvia.",
+    "msg.collega": "Collega con il QR", "msg.qr": "Sul telefono: WhatsApp → Dispositivi collegati → Collega un dispositivo, poi inquadra il codice. Si aggiorna da solo.",
+    "msg.attesa": "Sto preparando il codice…", "msg.collegato": "WhatsApp è collegato.", "msg.qr_scaduto": "Tempo scaduto: premi di nuovo Collega con il QR.",
+    "msg.avviso": "WAHA ed Evolution API non sono servizi ufficiali di WhatsApp: per pochi messaggi personali di solito va bene, ma WhatsApp può limitare un numero che ne manda tanti o a sconosciuti.",
+    "msg.rubrica": "Rubrica (%s)", "msg.nessuno": "Nessun contatto: aggiungi la prima persona qui sopra.",
+    "msg.nome": "Nome", "msg.nome_ph": "come lo dici ad Alexa, es. Anna", "msg.alias": "Altri nomi", "msg.alias_ph": "es. mia sorella, Annina",
+    "msg.whatsapp": "Numero WhatsApp", "msg.telegram": "Chat ID Telegram", "msg.preferito": "Se non dici quale", "msg.indifferente": "Il primo disponibile",
+    "msg.chi": "Chi ha scritto al bot", "msg.chi_nessuno": "Nessuno di recente: fai aprire il bot, premere Avvia, poi riprova.",
+    "msg.aggiungi": "Aggiungi", "msg.salva": "Salva", "msg.annulla": "Annulla", "msg.modifica": "Modifica", "msg.elimina": "Elimina",
+    "msg.elimina_conferma": "Eliminare %s dalla rubrica?", "msg.prova": "Prova %s", "msg.prova_conferma": "Inviare un messaggio di prova a %s su %s?",
+    "msg.prova_ok": "Messaggio di prova inviato.", "msg.salvato": "Salvato.", "msg.eliminato": "Eliminato.", "msg.non_raggiungibile": "canale non configurato",
+    "opt.WHATSAPP_TIPO.waha": "WAHA", "opt.WHATSAPP_TIPO.evolution": "Evolution API", "opt.MSG_ATTIVI.1": "Attivi", "opt.MSG_ATTIVI.0": "Spenti",
   },
   en: {
     "login.sub": "Admin page", "login.password": "Password", "login.entra": "Log in",
@@ -371,6 +392,27 @@ const TESTI = {
     "mem.scambi": "Recent conversations", "mem.scambi_desc": "The last questions and answers the assistant reads again.",
     "mem.scambi_nessuno": "No conversation saved.", "mem.scambi_svuota": "Clear",
     "mem.salvato": "Saved.", "mem.dimenticato": "Forgotten.",
+    "nev.messaggi": "Messages by voice", "nevd.messaggi": "A WhatsApp or Telegram message dictated to Alexa was sent, or could not be.",
+    "tab.messaggi": "Messages",
+    "sub.messaggi": "Write on WhatsApp and Telegram by voice: \"send a message to Anna: I'll be late\". The assistant can only write to the contacts on this page.",
+    "msg.generale": "Messages by voice", "msg.attivi": "The assistant can send messages", "msg.conferma": "Read it back and ask for a yes before sending",
+    "msg.conferma_no": "Without a yes, a misheard message leaves at once and cannot be undone.",
+    "msg.max": "At most per hour", "msg.firma": "Signature (optional)", "msg.firma_ph": "e.g. Sent with Alexa by {nome}",
+    "msg.firma_desc": "Added at the end of every message. {nome} is who is speaking, if Alexa recognises the voice; otherwise there is no signature.",
+    "msg.canali": "Channels", "msg.verifica": "Check", "msg.configura": "Configure", "msg.pronto": "Ready", "msg.non_pronto": "Not linked",
+    "msg.whatsapp_desc": "Writes from your own number, through a gateway you run (WAHA or Evolution API).",
+    "msg.telegram_desc": "A bot of yours writes: whoever receives must first open it and press Start.",
+    "msg.collega": "Link with the QR code", "msg.qr": "On the phone: WhatsApp → Linked devices → Link a device, then scan the code. It refreshes by itself.",
+    "msg.attesa": "Preparing the code…", "msg.collegato": "WhatsApp is linked.", "msg.qr_scaduto": "Time is up: press Link with the QR code again.",
+    "msg.avviso": "WAHA and Evolution API are not official WhatsApp services: a few personal messages are usually fine, but WhatsApp can restrict a number that sends many, or to strangers.",
+    "msg.rubrica": "Address book (%s)", "msg.nessuno": "No contact yet: add the first person above.",
+    "msg.nome": "Name", "msg.nome_ph": "as you say it to Alexa, e.g. Anna", "msg.alias": "Other names", "msg.alias_ph": "e.g. my sister, Annie",
+    "msg.whatsapp": "WhatsApp number", "msg.telegram": "Telegram chat ID", "msg.preferito": "If you do not say which", "msg.indifferente": "The first available",
+    "msg.chi": "Who wrote to the bot", "msg.chi_nessuno": "Nobody lately: have them open the bot and press Start, then try again.",
+    "msg.aggiungi": "Add", "msg.salva": "Save", "msg.annulla": "Cancel", "msg.modifica": "Edit", "msg.elimina": "Delete",
+    "msg.elimina_conferma": "Delete %s from the address book?", "msg.prova": "Test %s", "msg.prova_conferma": "Send a test message to %s on %s?",
+    "msg.prova_ok": "Test message sent.", "msg.salvato": "Saved.", "msg.eliminato": "Deleted.", "msg.non_raggiungibile": "channel not set up",
+    "opt.WHATSAPP_TIPO.waha": "WAHA", "opt.WHATSAPP_TIPO.evolution": "Evolution API", "opt.MSG_ATTIVI.1": "On", "opt.MSG_ATTIVI.0": "Off",
   },
 };
 
@@ -380,7 +422,7 @@ for (const l of ["it", "en"]) {
     for (const o of ["", "anthropic", "openai"]) TESTI[l]["opt.LLM_" + n + "_API." + o] = TESTI[l]["opt.LLM_API." + o];
     for (const o of ["1", "0"]) TESTI[l]["opt.LLM_" + n + "_ATTIVO." + o] = TESTI[l]["opt.SI." + o];
   }
-  for (const o of ["1", "0"]) TESTI[l]["opt.MEMORIA_AUTO." + o] = TESTI[l]["opt.SI." + o];
+  for (const o of ["1", "0"]) TESTI[l]["opt.MEMORIA_AUTO." + o] = TESTI[l]["opt.MSG_CONFERMA." + o] = TESTI[l]["opt.SI." + o];
 }
 
 let lingua = (() => {
@@ -416,6 +458,7 @@ function cambiaLingua(l) {
   if (tab === "notifiche") disegnaNotifiche();
   if (tab === "modelli") disegnaModelli();
   if (tab === "memoria") disegnaMemoria();
+  if (tab === "messaggi") disegnaMessaggi();
   if (tab === "sistema") caricaSistema();
   if (tab === "chat" && !conversazione.length) messaggioVuoto(t("chat.vuoto"));
 }
@@ -522,6 +565,7 @@ function vaiA(tab) {
   if (tab === "notifiche" && !modificheNotifiche()) caricaNotifiche();
   if (tab === "modelli" && !modificheModelli()) caricaModelli();
   if (tab === "memoria") caricaMemoria(modificheMemoria() > 0);
+  if (tab === "messaggi") caricaMessaggi(modificheMessaggi() > 0);
   if (tab === "sistema") caricaSistema();
   if (tab === "registro") { caricaRegistro(); timerRegistro = setInterval(() => { if ($("#auto-registro").checked) caricaRegistro(); }, 5000); }
   if (tab === "chat") {
@@ -1182,6 +1226,157 @@ async function salvaMemoria() {
   await salvaERiavvia($("#mem-salva"), () => api("POST", "memoria", sc), () => { memScelte = null; caricaMemoria(); });
 }
 
+// ---------- messages: channels and address book
+let msgDati = null, msgScelte = null, msgModifica = null, msgQr = 0;
+const NOMI_CANALI = { whatsapp: "WhatsApp", telegram: "Telegram" };
+
+function scelteMessaggi(d) {
+  return { attivi: d.attivi, conferma: d.conferma, max_ora: String(d.max_ora), firma: d.firma };
+}
+
+async function caricaMessaggi(conserva) {
+  try { msgDati = await api("GET", "messaggi"); } catch (e) { toast(e.message); return; }
+  if (!conserva || !msgScelte) msgScelte = scelteMessaggi(msgDati);
+  disegnaMessaggi();
+}
+
+function modificheMessaggi() {
+  if (!msgDati || !msgScelte) return 0;
+  const p = scelteMessaggi(msgDati);
+  return Object.keys(p).filter((k) => p[k] !== msgScelte[k]).length;
+}
+
+function aggiornaBarraMessaggi() {
+  const n = modificheMessaggi();
+  $("#msg-savebar").hidden = n === 0;
+  $("#msg-savebar-testo").textContent = testoModifiche(n);
+}
+
+async function azioneMessaggi(percorso, corpo, messaggio) {
+  try { await api("POST", "messaggi/" + percorso, corpo); toast(t(messaggio)); } catch (e) { toast(e.message, 6000); return false; }
+  return true;
+}
+
+// the form of a contact: a new one (c = null) or a change
+function formContatto(c, dis) {
+  const campo = (chiave, tipo, valore, attr) => {
+    const i = el("input", Object.assign({ type: tipo, disabled: dis || null }, attr));
+    i.value = valore || "";
+    return [el("label", { class: "msg-campo" }, el("span", { text: t("msg." + chiave) }), i), i];
+  };
+  const [cNome, nome] = campo("nome", "text", c && c.nome, { maxlength: "60", placeholder: t("msg.nome_ph"), autocomplete: "off" });
+  const [cAlias, alias] = campo("alias", "text", c && c.alias.join(", "), { maxlength: "300", placeholder: t("msg.alias_ph"), autocomplete: "off" });
+  const [cWa, wa] = campo("whatsapp", "text", c && c.whatsapp, { maxlength: "50", placeholder: "+39 333 1234567", inputmode: "tel", autocomplete: "off" });
+  const [cTg, tg] = campo("telegram", "text", c && c.telegram, { maxlength: "20", placeholder: "123456789", autocomplete: "off" });
+  const pref = el("select", { disabled: dis || null }, el("option", { value: "", text: t("msg.indifferente") }),
+    Object.entries(NOMI_CANALI).map(([k, v]) => el("option", { value: k, text: v })));
+  pref.value = c ? c.preferito : "";
+  const chat = el("div", { class: "azioni" });
+  const chi = msgDati.canali.telegram.configurato && !dis ? el("button", { class: "link", type: "button", text: t("msg.chi"), onclick: async () => {
+    chat.replaceChildren("…");
+    try {
+      const r = await api("POST", "messaggi/chat", {});
+      chat.replaceChildren(...(r.chat.length ? r.chat.map((x) => el("button", { class: "link", type: "button", text: x.nome + " (" + x.id + ")",
+        onclick: () => { tg.value = x.id; if (!nome.value) nome.value = x.nome; chat.replaceChildren(); } })) : [t("msg.chi_nessuno")]));
+    } catch (e) { chat.replaceChildren(e.message); }
+  } }) : null;
+  return el("form", { class: "msg-form" + (c ? " voce" : ""), onsubmit: async (ev) => {
+    ev.preventDefault();
+    const dati = { nome: nome.value, alias: alias.value.split(","), whatsapp: wa.value, telegram: tg.value, preferito: pref.value };
+    if (c) dati.id = c.id;
+    if (await azioneMessaggi("contatto", dati, "msg.salvato")) { msgModifica = null; caricaMessaggi(true); }
+  } }, cNome, cAlias, cWa, cTg, el("label", { class: "msg-campo" }, el("span", { text: t("msg.preferito") }), pref),
+  el("div", { class: "msg-azioni" }, el("button", { class: "btn small primary", type: "submit", disabled: dis || null, text: t(c ? "msg.salva" : "msg.aggiungi") }),
+    c ? bottone(t("msg.annulla"), () => { msgModifica = null; disegnaMessaggi(); }, "ghost") : null, chi), chat);
+}
+
+function disegnaMessaggi() {
+  const d = msgDati, sc = msgScelte;
+  if (!d || !sc) return;
+  msgQr++;                                   // a QR code being refreshed belongs to the old drawing
+  const dis = !d.configurabile;
+  const avviso = el("p", { class: "muted small", text: t("msg.conferma_no"), hidden: sc.conferma });
+  const sw = (chiave) => {
+    const s = interruttore(t("msg." + chiave), sc[chiave], (on) => { sc[chiave] = on; avviso.hidden = sc.conferma; aggiornaBarraMessaggi(); });
+    if (dis) s.querySelector("input").disabled = true;
+    return s;
+  };
+  const max = el("input", { type: "number", class: "numero", min: "1", max: "500", step: "1", disabled: dis || null,
+    oninput: (e) => { sc.max_ora = e.target.value; aggiornaBarraMessaggi(); } });
+  max.value = sc.max_ora;
+  const firma = el("input", { type: "text", maxlength: "200", placeholder: t("msg.firma_ph"), disabled: dis || null, "aria-label": t("msg.firma"),
+    oninput: (e) => { sc.firma = e.target.value; aggiornaBarraMessaggi(); } });
+  firma.value = sc.firma;
+
+  const canale = (nome) => {
+    const k = d.canali[nome], pronto = k.configurato;
+    const esito = el("p", { class: "small stato-testo", hidden: true }), qr = el("div", { class: "msg-qr", hidden: true });
+    const mostra = (r) => { esito.hidden = false; esito.className = "small stato-testo " + (r.ok ? "ok" : "bad");
+      esito.textContent = t(r.ok ? "msg.pronto" : "msg.non_pronto") + (r.dettaglio ? " · " + r.dettaglio : ""); };
+    const errore = (e) => { esito.hidden = false; esito.className = "small stato-testo bad"; esito.textContent = "✗ " + e.message; };
+    const verifica = bottone(t("msg.verifica"), async (ev) => {
+      ev.target.disabled = true;
+      try { mostra(await api("POST", "messaggi/verifica", { canale: nome })); } catch (e) { errore(e); }
+      ev.target.disabled = false;
+    });
+    // the code changes every few seconds: ask again until the phone has scanned it, for three minutes at most
+    const collega = nome === "whatsapp" ? bottone(t("msg.collega"), async (ev) => {
+      const giro = ++msgQr, fine = Date.now() + 180000;
+      ev.target.disabled = true; esito.hidden = true; qr.hidden = false; qr.replaceChildren(t("msg.attesa"));
+      try {
+        while (giro === msgQr && !$("#tab-messaggi").hidden && Date.now() < fine) {
+          const r = await api("POST", "messaggi/collega", {});
+          if (giro !== msgQr) break;
+          if (r.ok || !r.collega) { qr.hidden = true; mostra(r); if (r.ok) toast(t("msg.collegato")); break; }
+          if (r.qr) qr.replaceChildren(el("img", { src: r.qr, alt: "QR", width: "240", height: "240" }), el("p", { class: "muted small", text: t("msg.qr") }));
+          await new Promise((ok) => setTimeout(ok, 5000));
+        }
+        if (Date.now() >= fine) qr.replaceChildren(t("msg.qr_scaduto"));
+      } catch (e) { qr.hidden = true; errore(e); }
+      ev.target.disabled = false;
+    }, "primary") : null;
+    return el("div", { class: "canale" },
+      el("div", { class: "canale-info" }, el("b", { text: NOMI_CANALI[nome] }), el("div", { text: t("msg." + nome + "_desc") }),
+        pronto && k.dettaglio ? el("div", { text: (k.gateway === "evolution" ? "Evolution API" : "WAHA") + " · " + k.dettaglio + " · " + k.sessione }) : null),
+      el("span", { class: "stato-testo " + (pronto ? "ok" : ""), text: t(pronto ? "not.configurato" : "not.non_configurato") }),
+      el("div", { class: "msg-azioni" }, pronto ? verifica : null, pronto ? collega : null,
+        el("button", { class: "link", type: "button", text: t("msg.configura"), onclick: () => apriGruppo("messaggi") })), esito, qr);
+  };
+
+  const contatto = (c) => {
+    if (msgModifica === c.id) return formContatto(c, dis);
+    const recapito = (k) => c[k] ? el("span", { class: "chip " + (c.canali.includes(k) ? "ok" : ""),
+      text: NOMI_CANALI[k] + " " + c[k] + (c.canali.includes(k) ? "" : " · " + t("msg.non_raggiungibile")) }) : null;
+    return el("div", { class: "voce" },
+      el("div", { class: "a" }, el("b", { text: c.nome }), c.alias.length ? el("span", { class: "muted", text: " · " + c.alias.join(", ") }) : null),
+      el("div", { class: "voce-meta" }, recapito("whatsapp"), recapito("telegram")),
+      dis ? null : el("div", { class: "azioni" },
+        c.canali.map((k) => el("button", { class: "link", type: "button", text: t("msg.prova", NOMI_CANALI[k]), onclick: async (ev) => {
+          if (!confirm(t("msg.prova_conferma", c.nome, NOMI_CANALI[k]))) return;
+          ev.target.disabled = true;
+          await azioneMessaggi("prova", { id: c.id, canale: k }, "msg.prova_ok");
+          ev.target.disabled = false;
+        } })),
+        el("button", { class: "link", type: "button", text: t("msg.modifica"), onclick: () => { msgModifica = c.id; disegnaMessaggi(); } }),
+        el("button", { class: "link danger", type: "button", text: t("msg.elimina"), onclick: async () => {
+          if (confirm(t("msg.elimina_conferma", c.nome)) && await azioneMessaggi("elimina", { id: c.id }, "msg.eliminato")) caricaMessaggi(true);
+        } })));
+  };
+
+  $("#messaggi-voce").replaceChildren(
+    sezione(t("msg.generale"), el("div", { class: "msg-interruttori" }, sw("attivi"), sw("conferma")), avviso, rigaSis(t("msg.max"), max),
+      el("label", { class: "mem-etichetta", text: t("msg.firma") }), firma, el("p", { class: "muted small", text: t("msg.firma_desc") })),
+    sezione(t("msg.canali"), canale("whatsapp"), canale("telegram"), el("p", { class: "muted small", text: t("msg.avviso") })),
+    area("rubrica", sezione(t("msg.rubrica", d.contatti.length), formContatto(null, dis),
+      el("div", { class: "lista" }, d.contatti.length ? d.contatti.map(contatto) : el("p", { class: "vuoto", text: t("msg.nessuno") })))));
+  aggiornaBarraMessaggi();
+}
+
+async function salvaMessaggi() {
+  const sc = msgScelte;
+  await salvaERiavvia($("#msg-salva"), () => api("POST", "messaggi", sc), () => { msgScelte = null; caricaMessaggi(); });
+}
+
 // ---------- settings
 let campi = [], modifiche = {}, configurabile = false, elenchiModelli = {}, gruppoDaAprire = null;
 
@@ -1574,12 +1769,14 @@ document.addEventListener("DOMContentLoaded", async () => {
   $("#mod-annulla").addEventListener("click", () => { fornScelte = scelteFornitori(fornDati); disegnaModelli(); });
   $("#mem-salva").addEventListener("click", salvaMemoria);
   $("#mem-annulla").addEventListener("click", () => { memScelte = scelteMemoria(mem); disegnaMemoria(); });
+  $("#msg-salva").addEventListener("click", salvaMessaggi);
+  $("#msg-annulla").addEventListener("click", () => { msgScelte = scelteMessaggi(msgDati); disegnaMessaggi(); });
   $("#auto-aggiorna").addEventListener("click", caricaAutomazioni);
   $("#salva").addEventListener("click", salva);
   $("#annulla").addEventListener("click", () => { modifiche = {}; disegnaImpostazioni(); });
   $("#livello").addEventListener("change", caricaRegistro);
   $("#importa-file").addEventListener("change", importa);
-  window.addEventListener("beforeunload", (e) => { if (Object.keys(modifiche).length || modificheCasa() || modificheNotifiche() || modificheModelli() || modificheMemoria()) e.preventDefault(); });
+  window.addEventListener("beforeunload", (e) => { if (Object.keys(modifiche).length || modificheCasa() || modificheNotifiche() || modificheModelli() || modificheMemoria() || modificheMessaggi()) e.preventDefault(); });
   try {
     const s = await api("GET", "sessione");
     if (s.autenticato) { csrf = s.csrf; avvia(); } else mostraLogin();

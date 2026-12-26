@@ -64,13 +64,13 @@ def test_conversations(url):
 def test_settings_without_secrets(url):
     dom = apri(url, "impostazioni")
     assert visibile(dom, "tab-impostazioni") and 'data-campo="LLM_MODEL"' in dom and 'data-campo="HA_VIETATO"' in dom
-    assert dom.count('class="gruppo"') == 11 and dom.count('class="gruppo chiuso"') == 3 and "Lingua dell'assistente" in dom and 'data-campo="NOTIFY_WEBHOOK_URL"' in dom
+    assert dom.count('class="gruppo"') == 12 and dom.count('class="gruppo chiuso"') == 3 and "Lingua dell'assistente" in dom and 'data-campo="NOTIFY_WEBHOOK_URL"' in dom
     assert "demo-secret-key" not in dom and "demo-secret-token" not in dom and "demo-password-123" not in dom
     assert "demo-secret-telegram" not in dom and "demo-secret-cliproxy" not in dom
     assert 'id="f-LLM_2_MODEL"' in dom and "gemini-3-flash" in dom and "Modello 3 (di riserva)" in dom
 
 
-@pytest.mark.parametrize("scheda", ["panoramica", "conversazioni", "chat", "modelli", "casa", "automazioni", "notifiche", "memoria",
+@pytest.mark.parametrize("scheda", ["panoramica", "conversazioni", "chat", "modelli", "casa", "automazioni", "notifiche", "memoria", "messaggi",
                                     "impostazioni", "sistema", "registro"])
 def test_phone_width_has_no_sideways_scroll(url, scheda):
     r = subprocess.run([CHROME, "--headless=new", "--disable-gpu", "--no-sandbox", "--no-first-run", "--window-size=500,900",
@@ -106,7 +106,7 @@ def test_automations_tab(url):
 
 def test_notifications_tab(url):
     dom = apri(url, "notifiche")
-    assert visibile(dom, "tab-notifiche") and dom.count('class="scelta"') == 8 + 4       # eight events, four notify services
+    assert visibile(dom, "tab-notifiche") and dom.count('class="scelta"') == 9 + 4       # nine events, four notify services
     # the phone apps in sight, the other services folded (none of them is chosen)
     piega = re.search(r'<details class="altri-servizi"[^>]*>', dom)
     assert piega and "open" not in piega.group(0) and "Altri servizi notify (2)" in dom
@@ -136,6 +136,15 @@ def test_memory_tab(url):
         assert testo in dom, testo
 
 
+def test_messages_tab(url):
+    dom = apri(url, "messaggi")
+    assert visibile(dom, "tab-messaggi") and dom.count('class="canale"') == 2 and dom.count('class="voce"') == 3
+    for testo in ("Rubrica (3)", "Anna Bianchi", "mia sorella", "+393331234567", "Collega con il QR", "WAHA · http://waha · default",
+                  "Prova Telegram", "Chi ha scritto al bot", "Rileggi e chiedi un sì"):
+        assert testo in dom, testo
+    assert "demo-secret" not in dom
+
+
 def test_system_tab(url):
     dom = apri(url, "sistema")
     assert visibile(dom, "tab-sistema") and "amzn1.ask.skill.demo" in dom and "https://alexa.example.org/alexa" in dom
@@ -150,6 +159,7 @@ def test_system_tab(url):
     ("notifiche", ("When to tell you", "Blocked attempts", "Home Assistant app", "Send a test notification", "Models not answering")),
     ("modelli", ("In the order they are tried", "Fallback · 2", "Answering", "Add a fallback model")),
     ("memoria", ("What it knows (4)", "Recognised voices", "Learn by itself", "by voice")),
+    ("messaggi", ("Address book (3)", "Link with the QR code", "Test WhatsApp", "Who wrote to the bot")),
     ("impostazioni", ("Assistant language", "API key", "Admin page")),
     ("sistema", ("Download en-US", "Change the admin page password", "Network and publishing")),
 ])

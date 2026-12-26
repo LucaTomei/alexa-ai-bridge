@@ -130,8 +130,8 @@ CAMPI = [
      ("Notifiche", "0 le sospende tutte senza cancellare i canali. Più comodo dalla scheda Notifiche."),
      ("Notifications", "0 pauses them all without removing the channels. Easier from the Notifications tab.")),
     ("NOTIFY_EVENTI", "notifiche", "text", None,
-     ("Eventi", "Separati da virgole: confermate, bloccate, automazioni, modelli, azioni, errori, memoria, pannello; none per nessuno. Più comodo dalla scheda Notifiche."),
-     ("Events", "Comma separated: confermate, bloccate, automazioni, modelli, azioni, errori, memoria, pannello; none for none. Easier from the Notifications tab.")),
+     ("Eventi", "Separati da virgole: confermate, bloccate, automazioni, modelli, azioni, errori, memoria, messaggi, pannello; none per nessuno. Più comodo dalla scheda Notifiche."),
+     ("Events", "Comma separated: confermate, bloccate, automazioni, modelli, azioni, errori, memoria, messaggi, pannello; none for none. Easier from the Notifications tab.")),
     ("NOTIFY_MAX_ORA", "notifiche", "number", None, ("Notifiche all'ora al massimo", "Oltre, le successive non partono (contro le raffiche)."),
      ("Maximum notifications per hour", "Beyond this the next ones are not sent (against bursts).")),
     ("NOTIFY_HA", "notifiche", "text", None,
@@ -170,6 +170,29 @@ CAMPI = [
     ("MEMORIA_ISTRUZIONI", "memoria", "textarea", None,
      ("Cosa ricordare", "Vuoto: fatti duraturi su chi abita in casa (nomi, parentele, gusti, abitudini, orari, compleanni, animali)."),
      ("What to remember", "Empty: lasting facts about the people at home (names, relationships, tastes, habits, schedules, birthdays, pets).")),
+    ("MSG_ATTIVI", "messaggi", "select", ["1", "0"],
+     ("Messaggi a voce", "1: l'assistente può scrivere su WhatsApp e Telegram ai contatti della rubrica (scheda Messaggi)."),
+     ("Messages by voice", "1: the assistant can write on WhatsApp and Telegram to the contacts of the address book (Messages tab).")),
+    ("MSG_CONFERMA", "messaggi", "select", ["1", "0"],
+     ("Chiedi conferma", "1: rilegge il messaggio e lo invia solo dopo un sì a voce. 0: lo invia subito, anche se ha capito male."),
+     ("Ask for a yes", "1: reads the message back and sends it only after a spoken yes. 0: sends it at once, even if misheard.")),
+    ("MSG_MAX_ORA", "messaggi", "number", None, ("Messaggi all'ora al massimo", ""), ("Maximum messages per hour", "")),
+    ("MSG_FIRMA", "messaggi", "text", None,
+     ("Firma", "Aggiunta in fondo a ogni messaggio, es. Inviato con Alexa da {nome}: {nome} è chi parla, se Alexa riconosce la voce (altrimenti niente firma)."),
+     ("Signature", "Added at the end of every message, e.g. Sent with Alexa by {nome}: {nome} is who is speaking, if Alexa recognises the voice (otherwise no signature).")),
+    ("MSG_TELEGRAM_TOKEN", "messaggi", "secret", None,
+     ("Telegram: token del bot", "Da @BotFather. Vuoto: lo stesso bot delle notifiche. Chi riceve deve prima premere Avvia sul bot."),
+     ("Telegram: bot token", "From @BotFather. Empty: the bot of the notifications. Whoever receives must first press Start on the bot.")),
+    ("WHATSAPP_TIPO", "messaggi", "select", ["waha", "evolution"],
+     ("WhatsApp: gateway", "Il servizio che tieni acceso tu e che si collega al tuo numero come WhatsApp Web."),
+     ("WhatsApp: gateway", "The service you run, linked to your number like WhatsApp Web.")),
+    ("WHATSAPP_URL", "messaggi", "text", None,
+     ("WhatsApp: indirizzo del gateway", "Es. http://waha:3000 (quello incluso) oppure http://192.168.1.10:8080. Vuoto: WhatsApp spento."),
+     ("WhatsApp: gateway address", "E.g. http://waha:3000 (the bundled one) or http://192.168.1.10:8080. Empty: WhatsApp off.")),
+    ("WHATSAPP_KEY", "messaggi", "secret", None, ("WhatsApp: chiave API del gateway", "Con quello incluso, la stessa WHATSAPP_KEY del .env."),
+     ("WhatsApp: gateway API key", "With the bundled one, the same WHATSAPP_KEY as in .env.")),
+    ("WHATSAPP_SESSIONE", "messaggi", "text", None, ("WhatsApp: sessione", "Il nome della sessione (WAHA) o dell'istanza (Evolution API)."),
+     ("WhatsApp: session", "The name of the session (WAHA) or of the instance (Evolution API).")),
     ("ADMIN_HISTORY", "pannello", "number", None, ("Domande nello storico", "0 spegne lo storico."),
      ("Questions in the history", "0 turns the history off.")),
     ("SYSTEM_PROMPT", "avanzate", "textarea", None, ("Prompt di sistema", "Vuoto: le regole vocali incluse, nella lingua scelta."),
@@ -187,7 +210,8 @@ GRUPPI = {"alexa": ("Alexa", "Alexa"), "modello": ("Modello", "Model"),
           **{"riserva%d" % n: ("Modello %d (di riserva)" % n, "Model %d (fallback)" % n) for n in range(2, 6)},
           "tempi": ("Tempi", "Timing"),
           "web": ("Ricerca web", "Web search"), "luogo": ("Luogo", "Location"), "casa": ("Home Assistant", "Home Assistant"),
-          "notifiche": ("Notifiche", "Notifications"), "memoria": ("Memoria", "Memory"), "pannello": ("Pannello", "Admin page"), "avanzate": ("Avanzate", "Advanced")}
+          "notifiche": ("Notifiche", "Notifications"), "memoria": ("Memoria", "Memory"),
+          "messaggi": ("Messaggi", "Messages"), "pannello": ("Pannello", "Admin page"), "avanzate": ("Avanzate", "Advanced")}
 NOMI = {c[0] for c in CAMPI}
 TIPO = {c[0]: c[2] for c in CAMPI}
 OPZIONI = {c[0]: c[3] for c in CAMPI}
@@ -199,7 +223,8 @@ PREDEFINITI = {"LLM_MAX_TOKENS": "1024", "ATTESA_MAX": "6", "LLM_TIMEOUT_LUNGO":
                "NOTIFY_EVENTI": "confermate,bloccate,automazioni,modelli", "NOTIFY_TELEGRAM_URL": "https://api.telegram.org",
                "BRAVE_URL": "https://api.search.brave.com/res/v1/web/search", "TAVILY_URL": "https://api.tavily.com/search",
                "LLM_PAUSA": "300", "LLM_CONTROLLO": "10", "MEMORIA": "1", "MEMORIA_AUTO": "1", "MEMORIA_MAX": "100",
-               "MEMORIA_RECENTI": "4", "MEMORIA_GIORNI": "7",
+               "MEMORIA_RECENTI": "4", "MEMORIA_GIORNI": "7", "MSG_ATTIVI": "1", "MSG_CONFERMA": "1", "MSG_MAX_ORA": "20",
+               "WHATSAPP_TIPO": "waha", "WHATSAPP_SESSIONE": "default",
                **{"LLM_%d_%s" % (n, k): v for n in range(2, 6) for k, v in (("ATTIVO", "1"), ("EXTRA_JSON", "{}"))}}
 # what an empty setting means, when it is not a plain value (Italian, English)
 PREDEFINITI_TESTO = {
@@ -218,6 +243,8 @@ PREDEFINITI_TESTO = {
     "NOTIFY_HA": ("nessuno", "none"), "NOTIFY_TELEGRAM_TOKEN": ("nessuno", "none"), "NOTIFY_TELEGRAM_CHAT": ("nessuna", "none"),
     "NOTIFY_NTFY_URL": ("nessuno", "none"), "NOTIFY_NTFY_TOKEN": ("nessuno", "none"), "NOTIFY_GOTIFY_URL": ("nessuno", "none"),
     "NOTIFY_GOTIFY_TOKEN": ("nessuno", "none"), "NOTIFY_WEBHOOK_URL": ("nessuno", "none"), "NOTIFY_WEBHOOK_TOKEN": ("nessuno", "none"),
+    "MSG_FIRMA": ("nessuna", "none"), "MSG_TELEGRAM_TOKEN": ("il bot delle notifiche", "the bot of the notifications"),
+    "WHATSAPP_URL": ("nessuno: WhatsApp spento", "none: WhatsApp off"), "WHATSAPP_KEY": ("nessuna", "none"),
     "MEMORIA_ISTRUZIONI": ("fatti duraturi su chi abita in casa", "lasting facts about the people at home"),
     **{"LLM_%d_%s" % (n, k): v for n in range(2, 6) for k, v in (
         ("API", ("dedotto dall'URL", "guessed from the URL")), ("BASE_URL", ("nessuno: non usato", "none: not used")),
@@ -230,12 +257,12 @@ LIMITI = {"LLM_MAX_TOKENS": (1, 200000, True), "ATTESA_MAX": (1, 7.5, False), "L
           "WEB_RESULTS": (1, 20, True), "WEB_MAX": (1, 20, True), "HA_MAX_SENZA_CONFERMA": (0, 100, True),
           "ADMIN_HISTORY": (0, 1000, True), "HA_AUTOMAZIONI_MAX": (1, 200, True), "NOTIFY_MAX_ORA": (1, 1000, True),
           "LLM_PAUSA": (0, 86400, True), "LLM_CONTROLLO": (0, 1440, True), "MEMORIA_MAX": (1, 1000, True),
-          "MEMORIA_RECENTI": (0, 20, True), "MEMORIA_GIORNI": (1, 365, True)}
+          "MEMORIA_RECENTI": (0, 20, True), "MEMORIA_GIORNI": (1, 365, True), "MSG_MAX_ORA": (1, 500, True)}
 # endpoints the service sends keys and tokens to: only http(s), never file:// or other schemes
 URL = ("LLM_BASE_URL", "HA_URL", "SEARXNG_URL", "BRAVE_URL", "TAVILY_URL", "NOTIFY_TELEGRAM_URL", "NOTIFY_NTFY_URL",
-       "NOTIFY_GOTIFY_URL", "NOTIFY_WEBHOOK_URL") + tuple("LLM_%d_BASE_URL" % n for n in range(2, 6))
+       "NOTIFY_GOTIFY_URL", "NOTIFY_WEBHOOK_URL", "WHATSAPP_URL") + tuple("LLM_%d_BASE_URL" % n for n in range(2, 6))
 # notifications: the events that can send one (the first four are the default)
-EVENTI_NOTIFICHE = ("confermate", "bloccate", "automazioni", "modelli", "azioni", "errori", "memoria", "pannello")
+EVENTI_NOTIFICHE = ("confermate", "bloccate", "automazioni", "modelli", "azioni", "errori", "memoria", "messaggi", "pannello")
 EVENTI_PREDEFINITI = 4
 
 
@@ -317,6 +344,8 @@ def errore_valore(nome, valore, lingua="en"):
         if sbagliati:
             return m(lingua, "%s: eventi sconosciuti (%s). Ammessi: %s.", "%s: unknown events (%s). Allowed: %s.") \
                 % (nome_campo, ", ".join(sbagliati), ", ".join(EVENTI_NOTIFICHE))
+    if nome == "WHATSAPP_TIPO" and valore not in OPZIONI[nome]:
+        return m(lingua, "%s deve essere waha oppure evolution.", "%s must be waha or evolution.") % nome_campo
     if nome == "NOTIFY_HA" and not re.fullmatch(r"\s*(?:notify\.)?[a-z0-9_]+\s*(?:,\s*(?:notify\.)?[a-z0-9_]+\s*)*,?\s*", valore):
         return m(lingua, "%s: nomi di servizi notify separati da virgole, es. mobile_app_telefono.",
                  "%s: names of notify services, comma separated, e.g. mobile_app_phone.") % nome_campo
@@ -324,7 +353,7 @@ def errore_valore(nome, valore, lingua="en"):
 
 
 def controlla(env):
-    for nome in list(LIMITI) + list(URL) + ["NOTIFY_EVENTI", "NOTIFY_HA"]:
+    for nome in list(LIMITI) + list(URL) + ["NOTIFY_EVENTI", "NOTIFY_HA", "WHATSAPP_TIPO"]:
         e = errore_valore(nome, env.get(nome))
         if e:
             return e

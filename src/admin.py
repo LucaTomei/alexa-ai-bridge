@@ -619,7 +619,8 @@ TESTI_LUNGHI = ("SYSTEM_PROMPT", "ISTRUZIONI_TURNO", "MEMORIA_ISTRUZIONI")
 # changing where requests go means re-entering the secret sent there: a stolen session cannot redirect a stored key
 SEGRETO_DI = {"LLM_BASE_URL": "LLM_API_KEY", "HA_URL": "HA_TOKEN", "BRAVE_URL": "BRAVE_API_KEY", "TAVILY_URL": "TAVILY_API_KEY"}
 # optional secrets sent to the same address: when they are set, they follow the same rule
-SEGRETI_OPZIONALI_DI = {"HA_URL": ("HA_AUTOMAZIONI_TOKEN",), "NOTIFY_TELEGRAM_URL": ("NOTIFY_TELEGRAM_TOKEN",),
+SEGRETI_OPZIONALI_DI = {"HA_URL": ("HA_AUTOMAZIONI_TOKEN",), "NOTIFY_TELEGRAM_URL": ("NOTIFY_TELEGRAM_TOKEN", "MSG_TELEGRAM_TOKEN"),
+                        "WHATSAPP_URL": ("WHATSAPP_KEY",),
                         "NOTIFY_NTFY_URL": ("NOTIFY_NTFY_TOKEN",), "NOTIFY_GOTIFY_URL": ("NOTIFY_GOTIFY_TOKEN",),
                         "NOTIFY_WEBHOOK_URL": ("NOTIFY_WEBHOOK_TOKEN",),
                         **{"LLM_%d_BASE_URL" % n: ("LLM_%d_API_KEY" % n,) for n in range(2, 6)}}
@@ -898,6 +899,88 @@ def notifiche_prova():
     esiti = notifiche.prova()
     log.info("admin: test notification (%s)", ", ".join("%s %s" % kv for kv in esiti.items()))
     return jsonify(esiti=esiti, ok=all(v == "ok" for v in esiti.values()))
+
+
+# ---------- messages: channels and address book
+@bp.get("/admin/api/messaggi")
+def messaggi():
+    M = _a().messaggi
+    pronti = M.configurati()
+    return jsonify(attivi=M.ATTIVI, conferma=M.CONFERMA, max_ora=M.MAX_ORA, firma=M.FIRMA,
+                   canali={"whatsapp": {"configurato": pronti["whatsapp"], "gateway": M.WHATSAPP_TIPO, "sessione": M.WHATSAPP_SESSIONE,
+                                        "dettaglio": notifiche._host(M.WHATSAPP_URL)},
+                           "telegram": {"configurato": pronti["telegram"], "dettaglio": ""}},
+                   contatti=[dict(c, canali=M.canali_di(c)) for c in sorted(M.contatti(), key=lambda c: c["nome"].lower())],
+                   configurabile=impostazioni.scrivibile())
+
+
+@bp.post("/admin/api/messaggi")
+def messaggi_salva():
+    d = request.get_json(silent=True)
+    if not isinstance(d, dict) or not isinstance(d.get("attivi"), bool) or not isinstance(d.get("conferma"), bool) \
+            or isinstance(d.get("max_ora"), bool) or not isinstance(d.get("max_ora"), (int, str)) or not isinstance(d.get("firma"), str):
+        return _errore("Richiesta non valida.", "Invalid request.")
+    corpo, codice = _salva({"MSG_ATTIVI": "1" if d["attivi"] else "0", "MSG_CONFERMA": "1" if d["conferma"] else "0",
+                            "MSG_MAX_ORA": str(d["max_ora"]), "MSG_FIRMA": d["firma"]})
+    return jsonify(corpo), codice
+
+
+@bp.post("/admin/api/messaggi/contatto")
+def messaggi_contatto():
+    """Add a contact (without id) or change one."""
+    errore = _memoria_scrivibile()
+    if errore:
+        return errore
+    d = request.get_json(silent=True)
+    if not isinstance(d, dict) or not all(isinstance(d.get(k, ""), str) for k in ("id", "nome", "whatsapp", "telegram", "preferito")) \
+            or not isinstance(d.get("alias", []), list) or not all(isinstance(a, str) for a in d.get("alias", [])):
+        return _errore("Richiesta non valida.", "Invalid request.")
+    c, perche = _a().messaggi.salva_contatto(d)
+    if perche:
+        testo = L.t(perche[0], _lingua())
+        return jsonify(errore=testo % perche[1] if perche[1] is not None else testo), 400
+    log.info("admin: contact %s", "changed" if d.get("id") else "added")
+    return jsonify(ok=True, id=c["id"])
+
+
+@bp.post("/admin/api/messaggi/elimina")
+def messaggi_elimina():
+    errore = _memoria_scrivibile()
+    if errore:
+        return errore
+    d = request.get_json(silent=True)
+    if not isinstance(d, dict) or not isinstance(d.get("id"), str) or not _a().messaggi.elimina_contatto(d["id"]):
+        return _errore("Contatto non trovato.", "Contact not found.", 404)
+    log.info("admin: contact deleted")
+    return jsonify(ok=True)
+
+
+@bp.post("/admin/api/messaggi/<any(verifica,collega,chat,prova):cosa>")
+def messaggi_canale(cosa):
+    """Ask a channel: is it ready, link WhatsApp (QR code), who wrote to the bot, send a test message."""
+    M = _a().messaggi
+    L.imposta(_lingua())
+    d = request.get_json(silent=True)
+    d = d if isinstance(d, dict) else {}
+    canale = {"collega": "whatsapp", "chat": "telegram"}.get(cosa) or d.get("canale")
+    if canale not in M.CANALI:
+        return _errore("Richiesta non valida.", "Invalid request.")
+    if not M.configurati()[canale]:
+        return _errore("Canale non configurato: impostalo nella Configurazione, gruppo Messaggi.",
+                       "The channel is not set up: do it in Settings, Messages group.", 409)
+    try:
+        if cosa == "verifica":
+            return jsonify(M.stato_canale(canale))
+        if cosa == "collega":
+            return jsonify(M.collega_whatsapp())
+        if cosa == "chat":
+            return jsonify(chat=M.chat_recenti())
+        M.prova(d.get("id"), canale)
+        log.info("admin: test message on %s", canale)
+        return jsonify(ok=True)
+    except (M.Errore, M.Incerto) as e:
+        log.info("admin: %s on %s: %s", cosa, canale, e)
+        return jsonify(errore=str(e)), 502
 
 
 # ---------- system

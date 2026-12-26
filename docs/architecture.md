@@ -11,7 +11,7 @@
 | **Web search** | native (Claude) or SearXNG / Brave / Tavily | Optional: fresh information |
 | **Home Assistant** | your home | Optional: state and control through its REST API, with a dedicated user |
 
-The service is four Python files and three dependencies (Flask, gunicorn, cryptography):
+The service is a few Python files and three dependencies (Flask, gunicorn, cryptography):
 
 - [`src/app.py`](../src/app.py) – HTTP endpoint, request verification, intents, conversation memory,
   slow-answer handling.
@@ -20,6 +20,8 @@ The service is four Python files and three dependencies (Flask, gunicorn, crypto
 - [`src/web_search.py`](../src/web_search.py) – native search for Claude, SearXNG / Brave / Tavily for every model.
 - [`src/home_tools.py`](../src/home_tools.py) – the Home Assistant tools (and the optional automations by voice) with every
   safety rule.
+- [`src/messaggi.py`](../src/messaggi.py) – [messages by voice](messages.md) on WhatsApp and Telegram, with the same
+  spoken yes.
 
 ## A request, end to end
 

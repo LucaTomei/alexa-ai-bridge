@@ -23,6 +23,7 @@ import web_search as web
 import home_tools as casa
 import notifiche
 import memoria
+import messaggi
 import admin
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -140,6 +141,7 @@ def con_istruzioni(history):
         dove = (L.t("casa_a") % web.HOME_CITY) if web.HOME_CITY else ""
         extra = (L.t("oggi") % adesso()) + dove + (L.t("usa_web") if web_attivo() else "") + \
             (L.t("usa_casa") if casa_attiva() else "") + (L.t("usa_automazioni") if casa_attiva() and casa.automazioni_attive() else "") + \
+            (L.t("usa_messaggi") if llm.STATO["strumenti"] and messaggi.attivi() else "") + \
             (L.t("usa_memoria") if memoria.ATTIVA and llm.STATO["strumenti"] else "") + memoria.contesto(history[:-1]) + "]"
         h[-1]["content"] = istruzioni_turno() + "\n" + extra + "\n\n" + h[-1]["content"]
     return h
@@ -149,6 +151,8 @@ def esegui_strumento(nome, argomenti):
         return web.cerca(argomenti.get("query", ""), WEB if WEB not in (None, "native") else WEB_CLIENT)
     if nome in memoria.NOMI_STRUMENTI:
         return memoria.esegui(nome, argomenti)
+    if nome == messaggi.NOME_STRUMENTO:
+        return messaggi.esegui(argomenti)
     return casa.esegui_strumento(nome, argomenti)
 
 def ask_llm(history, timeout=60):
@@ -158,7 +162,7 @@ def ask_llm(history, timeout=60):
     turno = hashlib.sha256(json.dumps(history, sort_keys=True, default=str).encode()).hexdigest()   # same for a retry
     casa.imposta_domanda(ultima if isinstance(ultima, str) else "", chiesto, turno)
     fatte = len(casa.azioni_fatte())    # actions of this request only: a reused thread may still hold older ones
-    altri = (casa.strumenti() if casa.ATTIVO else []) + memoria.strumenti()
+    altri = (casa.strumenti() if casa.ATTIVO else []) + memoria.strumenti() + messaggi.strumenti()
     strumenti = ([web.strumento()] if WEB not in (None, "native") else []) + altri
     nativo = web.NATIVO if WEB == "native" else None
     # a fallback model of the other format: Claude's native search only works with Claude
@@ -253,7 +257,8 @@ def calcola(lav):
 
 # intents whose opening word Alexa removes but the model needs: it is put back ("ricordati" + "che il sabato...")
 APERTURE = {"RicordaIntent": ("ricordati", "remember"), "TiRicordiIntent": ("ti ricordi", "do you remember"),
-            "DimenticaIntent": ("dimentica", "forget"), "PresentaIntent": ("mi chiamo", "my name is")}
+            "DimenticaIntent": ("dimentica", "forget"), "PresentaIntent": ("mi chiamo", "my name is"),
+            "MandaIntent": ("manda", "send"), "ScriviIntent": ("scrivi", "write"), "AvvisaIntent": ("avvisa", "notify")}
 
 def persona(d):
     """The personId of the voice Alexa recognised (voice profiles and skill personalization), or None."""

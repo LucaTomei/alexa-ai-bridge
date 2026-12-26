@@ -11,7 +11,8 @@ os.environ.update(SKILL_ID="amzn1.ask.skill.demo", LLM_BASE_URL="https://api.ant
                   PUBLIC_HOST="alexa.example.org", HA_GRUPPI="cover.tutte", HA_VIETATO=r"^switch\.irrigazione(?:\s|$)",
                   HA_AUTOMAZIONI="1", NOTIFY_HA="mobile_app_telefono", NOTIFY_TELEGRAM_TOKEN="demo-secret-telegram",
                   NOTIFY_TELEGRAM_CHAT="123456", LLM_2_BASE_URL="http://cliproxyapi:8317/v1", LLM_2_MODEL="gpt-5-mini",
-                  LLM_2_API_KEY="demo-secret-cliproxy", LLM_CONTROLLO="0", MEMORIA_AUTO="1")
+                  LLM_2_API_KEY="demo-secret-cliproxy", LLM_CONTROLLO="0", MEMORIA_AUTO="1",
+                  WHATSAPP_URL="http://waha:3000", WHATSAPP_KEY="demo-secret-whatsapp", MSG_FIRMA="Inviato con Alexa da {nome}")
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
 import app as A  # noqa: E402
 import admin  # noqa: E402
@@ -97,5 +98,9 @@ for testo, persona in [("prende il caffè senza zucchero", "Luca"), ("Anna è la
 memoria.imposta_voce("a1b2c3d4e5f6a7b8", "Luca")
 memoria.imposta_persona(None)
 memoria.registra_scambio("che tempo fa domani", "Domani a Roma sole al mattino.")
+import messaggi  # noqa: E402
+messaggi.salva_contatto({"nome": "Anna Bianchi", "alias": ["mia sorella"], "whatsapp": "+39 333 1234567", "telegram": "987654321"})
+messaggi.salva_contatto({"nome": "Famiglia", "telegram": "-1001234567890"})
+messaggi.salva_contatto({"nome": "Marco", "whatsapp": "+39 347 7654321"})
 A.log.info("demo: admin page ready")
 A.app.run(host="127.0.0.1", port=int(sys.argv[1]), threaded=True)

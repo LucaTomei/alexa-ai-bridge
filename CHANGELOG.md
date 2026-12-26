@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.5.0
+
+**Interaction model: changed** (new openings: *manda, invia, scrivi, avvisa* in Italian, *send, text, write, notify* in
+English). Paste the new `skill/interaction-model.*.json` in the Alexa console (or download them from the admin page,
+**Sistema**), then **Save** and **Build**. No change needed in `.env`.
+
+- **Messages by voice** on WhatsApp and Telegram ([details](docs/messages.md)): *"manda un messaggio ad Anna: arrivo
+  tardi"*.
+  - Only to the people in the address book, and only after a spoken yes to the message that was read back.
+  - Telegram through a bot of yours; WhatsApp from your own number, through a gateway you run (WAHA or Evolution API).
+    A WAHA container is included: `docker compose --profile whatsapp up -d`.
+  - Never sent twice, also when the gateway does not answer in time or a fallback model takes over.
+- Admin page, new **Messaggi** tab: on/off, the spoken yes, signature, hourly limit, state of the channels, the QR code
+  that links WhatsApp, the address book with a test message for each contact.
+- New notification `messaggi` (off by default): a message left, or could not.
+
 ## 1.4.3
 
 Interaction model and `.env`: no change.
