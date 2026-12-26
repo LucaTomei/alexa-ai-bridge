@@ -136,7 +136,7 @@ def test_new_question_replaces_a_pending_one(alexa, llm):
     vecchio = APP._lavori["user-1"]
     llm.delay = 0
     alexa.ask("seconda domanda")
-    APP.consegna("user-1", vecchio, {})              # delivering the old one must not drop the new one
+    APP.consegna(vecchio, {})              # delivering the old one must not drop the new one
     assert "user-1" not in APP._lavori or APP._lavori["user-1"] is not vecchio
 
 
@@ -237,5 +237,5 @@ def test_discarding_keeps_a_newer_question(alexa, llm):
     alexa.ask("dal primo Echo")
     vecchio = APP._lavori["user-1"]
     alexa.ask("dal secondo Echo")
-    APP.scarta("user-1", vecchio)                     # stale reference: the new question must survive
+    APP.scarta(vecchio)                     # stale reference: the new question must survive
     assert APP._lavori["user-1"] is not vecchio

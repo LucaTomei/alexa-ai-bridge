@@ -172,6 +172,9 @@ CAMPI = [
      ("What to remember", "Empty: lasting facts about the people at home (names, relationships, tastes, habits, schedules, birthdays, pets).")),
     ("ADMIN_HISTORY", "pannello", "number", None, ("Domande nello storico", "0 spegne lo storico."),
      ("Questions in the history", "0 turns the history off.")),
+    ("HISTORY_TURNS", "pannello", "number", None,
+     ("Turni di conversazione", "Ultimi N scambi (domanda+risposta) trasmessi al modello; più è alto, più contesto ma più token. Da 1 a 20."),
+     ("History turns", "Last N exchanges (question+answer) passed to the model; higher means more context but more tokens. 1 to 20.")),
     ("SYSTEM_PROMPT", "avanzate", "textarea", None, ("Prompt di sistema", "Vuoto: le regole vocali incluse, nella lingua scelta."),
      ("System prompt", "Empty: the built-in voice rules, in the chosen language.")),
     ("ISTRUZIONI_TURNO", "avanzate", "textarea", None, ("Istruzioni a ogni domanda", "Vuoto: quelle incluse."),
@@ -182,6 +185,9 @@ CAMPI = [
     ("BRAVE_URL", "avanzate", "text", None, ("Endpoint Brave", "Vuoto: l'API ufficiale."), ("Brave endpoint", "Empty: the official API.")),
     ("TAVILY_URL", "avanzate", "text", None, ("Endpoint Tavily", "Vuoto: l'API ufficiale."), ("Tavily endpoint", "Empty: the official API.")),
     ("NOTIFY_TELEGRAM_URL", "avanzate", "text", None, ("Endpoint Telegram", "Vuoto: l'API ufficiale."), ("Telegram endpoint", "Empty: the official API.")),
+    ("CODE_RELAY_URL", "avanzate", "text", None,
+     ("URL relay codice", "Es. http://host.docker.internal:8091. Vuoto: modalità codice disattivata."),
+     ("Code relay URL", "E.g. http://host.docker.internal:8091. Empty: code mode disabled.")),
 ]
 GRUPPI = {"alexa": ("Alexa", "Alexa"), "modello": ("Modello", "Model"),
           **{"riserva%d" % n: ("Modello %d (di riserva)" % n, "Model %d (fallback)" % n) for n in range(2, 6)},
@@ -194,7 +200,7 @@ OPZIONI = {c[0]: c[3] for c in CAMPI}
 # what the service uses when a setting is empty (shown as placeholder on the page)
 PREDEFINITI = {"LLM_MAX_TOKENS": "1024", "ATTESA_MAX": "6", "LLM_TIMEOUT_LUNGO": "120", "WEB_RESULTS": "5",
                "WEB_MAX": "3", "HOME_TIMEZONE": "Europe/Rome", "HA_MAX_SENZA_CONFERMA": "3", "HTTP_USER_AGENT": "alexa-ai-bridge/1.0",
-               "LLM_EXTRA_JSON": "{}", "WEB_SEARCH": "auto", "HA_TOOLS": "1", "LANGUAGE": "auto", "ADMIN_HISTORY": "100",
+               "LLM_EXTRA_JSON": "{}", "WEB_SEARCH": "auto", "HA_TOOLS": "1", "LANGUAGE": "auto", "ADMIN_HISTORY": "100", "HISTORY_TURNS": "8",
                "HA_AUTOMAZIONI": "0", "HA_AUTOMAZIONI_MAX": "20", "NOTIFY_ATTIVE": "1", "NOTIFY_MAX_ORA": "30",
                "NOTIFY_EVENTI": "confermate,bloccate,automazioni,modelli", "NOTIFY_TELEGRAM_URL": "https://api.telegram.org",
                "BRAVE_URL": "https://api.search.brave.com/res/v1/web/search", "TAVILY_URL": "https://api.tavily.com/search",
@@ -210,7 +216,8 @@ PREDEFINITI_TESTO = {
     "HA_VIETATO": ("solo la lista incorporata", "the built-in list only"),
     "SYSTEM_PROMPT": ("le regole incluse", "the built-in rules"), "ISTRUZIONI_TURNO": ("quelle incluse", "the built-in ones"),
     "HA_UA": ("lo user agent generale", "the general user agent"),
-    "SEARXNG_URL": ("nessuno", "none"), "HOME_CITY": ("nessuna", "none"), "HOME_REGION": ("nessuna", "none"),
+    "SEARXNG_URL": ("nessuno", "none"), "CODE_RELAY_URL": ("nessuno: modalità codice spenta", "none: code mode disabled"),
+    "HOME_CITY": ("nessuna", "none"), "HOME_REGION": ("nessuna", "none"),
     "HOME_COUNTRY": ("nessuno", "none"), "HA_URL": ("nessuno: strumenti casa spenti", "none: home tools off"),
     "LLM_API_KEY": ("nessuna", "none"), "BRAVE_API_KEY": ("nessuna", "none"), "TAVILY_API_KEY": ("nessuna", "none"),
     "HA_TOKEN": ("nessuno: strumenti casa spenti", "none: home tools off"),
@@ -228,12 +235,12 @@ SEGRETI = {c[0] for c in CAMPI if c[2] == "secret"}
 # numbers: (minimum, maximum, integer only)
 LIMITI = {"LLM_MAX_TOKENS": (1, 200000, True), "ATTESA_MAX": (1, 7.5, False), "LLM_TIMEOUT_LUNGO": (5, 900, False),
           "WEB_RESULTS": (1, 20, True), "WEB_MAX": (1, 20, True), "HA_MAX_SENZA_CONFERMA": (0, 100, True),
-          "ADMIN_HISTORY": (0, 1000, True), "HA_AUTOMAZIONI_MAX": (1, 200, True), "NOTIFY_MAX_ORA": (1, 1000, True),
+          "ADMIN_HISTORY": (0, 1000, True), "HISTORY_TURNS": (1, 20, True), "HA_AUTOMAZIONI_MAX": (1, 200, True), "NOTIFY_MAX_ORA": (1, 1000, True),
           "LLM_PAUSA": (0, 86400, True), "LLM_CONTROLLO": (0, 1440, True), "MEMORIA_MAX": (1, 1000, True),
           "MEMORIA_RECENTI": (0, 20, True), "MEMORIA_GIORNI": (1, 365, True)}
 # endpoints the service sends keys and tokens to: only http(s), never file:// or other schemes
 URL = ("LLM_BASE_URL", "HA_URL", "SEARXNG_URL", "BRAVE_URL", "TAVILY_URL", "NOTIFY_TELEGRAM_URL", "NOTIFY_NTFY_URL",
-       "NOTIFY_GOTIFY_URL", "NOTIFY_WEBHOOK_URL") + tuple("LLM_%d_BASE_URL" % n for n in range(2, 6))
+       "NOTIFY_GOTIFY_URL", "NOTIFY_WEBHOOK_URL", "CODE_RELAY_URL") + tuple("LLM_%d_BASE_URL" % n for n in range(2, 6))
 # notifications: the events that can send one (the first four are the default)
 EVENTI_NOTIFICHE = ("confermate", "bloccate", "automazioni", "modelli", "azioni", "errori", "memoria", "pannello")
 EVENTI_PREDEFINITI = 4

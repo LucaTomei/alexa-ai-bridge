@@ -44,7 +44,8 @@ LOCK = os.environ.get("E2E_LOCK", "")            # optional: a lock that must NO
 def req(r, attr=None):
     return A.gestisci({"session": {"user": U, "attributes": attr or {}}, "request": r})
 def detto(r):
-    return r["response"].get("outputSpeech", {}).get("ssml", "")[7:-8]
+    ssml = r["response"].get("outputSpeech", {}).get("ssml", "")[7:-8]
+    return re.sub(r"\s*<break[^>]*/>\s*", " ", ssml).strip()
 def parla(r):
     t = time.time()
     while detto(r) in PENSO:

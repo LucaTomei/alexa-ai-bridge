@@ -3,7 +3,7 @@
 Verifies every request from Amazon (signature, certificate chain, timestamp, skill ID), asks the model
 (Anthropic Messages API or any OpenAI-compatible endpoint, see llm.py) and speaks the answer.
 See docs/ for the full design. User-facing strings are Italian: the skill is it-IT."""
-import os, re, json, time, base64, hashlib, logging, posixpath, threading, urllib.request, warnings
+import os, re, json, time, base64, hashlib, logging, posixpath, threading, urllib.error, urllib.request, warnings
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 from urllib.parse import urlsplit
@@ -31,7 +31,38 @@ if not os.environ.get("SKILL_ID", "").strip():
     raise SystemExit("SKILL_ID is not set: copy .env.example to .env and fill it in (see docs/setup.md)")
 
 SKILL_ID = os.environ["SKILL_ID"].strip()
-MAXH = 6
+MAXH = max(1, int(os.environ.get("HISTORY_TURNS") or "8"))
+CODE_RELAY_URL = os.environ.get("CODE_RELAY_URL", "").rstrip("/")
+
+# code-mode: coding-intent detection word sets
+_CODE_VERBS = frozenset({"create", "build", "write", "generate", "implement", "make",
+                          "scaffold", "refactor", "add", "fix", "update", "delete", "remove"})
+_CODE_NOUNS = frozenset({"endpoint", "route", "api", "function", "class", "module",
+                          "component", "migration", "schema", "controller", "service",
+                          "model", "file", "script", "app", "test", "database", "table",
+                          "feature", "interface", "type", "hook", "plugin", "config",
+                          "button", "form", "page", "menu", "authentication", "auth",
+                          "login", "register", "signup", "profile", "dashboard",
+                          "notification", "webhook", "socket", "queue", "cache",
+                          "middleware", "validator", "task", "job", "worker",
+                          "handler", "event", "repository", "command", "deploy"})
+_QUESTION_WORDS = frozenset({"how", "why", "what", "when", "where", "which", "who",
+                               "is", "are", "does", "can", "could", "would", "should",
+                               "do", "did"})
+
+_proyectos_cache = {}
+_proyectos_ts    = 0.0
+_proyecto_activo = {}   # uid → {"name": str, "path": str}
+_ACTIVE_PROJECT_FILE = "/data/active_project.json"
+
+def _load_active_projects():
+    try:
+        with open(_ACTIVE_PROJECT_FILE, encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return {}
+
+_proyecto_activo.update(_load_active_projects())
 
 def sistema():
     return os.environ.get("SYSTEM_PROMPT") or L.t("system")
@@ -149,6 +180,8 @@ def esegui_strumento(nome, argomenti):
         return web.cerca(argomenti.get("query", ""), WEB if WEB not in (None, "native") else WEB_CLIENT)
     if nome in memoria.NOMI_STRUMENTI:
         return memoria.esegui(nome, argomenti)
+    if nome == "gestisci_progetti" and CODE_RELAY_URL:
+        return _esegui_gestisci_progetti(argomenti)
     return casa.esegui_strumento(nome, argomenti)
 
 def ask_llm(history, timeout=60):
@@ -158,7 +191,8 @@ def ask_llm(history, timeout=60):
     turno = hashlib.sha256(json.dumps(history, sort_keys=True, default=str).encode()).hexdigest()   # same for a retry
     casa.imposta_domanda(ultima if isinstance(ultima, str) else "", chiesto, turno)
     fatte = len(casa.azioni_fatte())    # actions of this request only: a reused thread may still hold older ones
-    altri = (casa.strumenti() if casa.ATTIVO else []) + memoria.strumenti()
+    relay_tools = _relay_strumenti() if CODE_RELAY_URL else []
+    altri = (casa.strumenti() if casa.ATTIVO else []) + memoria.strumenti() + relay_tools
     strumenti = ([web.strumento()] if WEB not in (None, "native") else []) + altri
     nativo = web.NATIVO if WEB == "native" else None
     # a fallback model of the other format: Claude's native search only works with Claude
@@ -179,16 +213,25 @@ def impara(domanda, risposta):
 def pulisci(t):
     t = L.NOTA_AZIONI.sub("", t)
     t = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ufffe\uffff]", " ", t)   # not allowed in SSML: Alexa would refuse the answer
-    t = re.sub(r"[*_#`>|]+", "", t)
+    t = re.sub(r"https?://\S+", "", t)   # URLs read poorly aloud ("https colon slash slash...")
+    t = re.sub(r"[*_~#`>|\\]+", "", t)
     t = re.sub(r"\s+", " ", t).strip()
     if len(t) > 700:
-        t = t[:700].rsplit(" ", 1)[0] + "."
+        end = max((m.end() for m in re.finditer(r"[.!?]\s", t[:700])), default=None)
+        t = t[:end].rstrip() if end and end > 300 else t[:700].rsplit(" ", 1)[0] + "."
     return t
 
+_PAUSA_SSML = re.compile(r'(?<=[.!?])\s+(?=[A-ZÁÉÍÓÚÀÈÌÒÙÄÖÜ])')
+
+def _ssml(testo):
+    """Wrap in SSML with 250 ms breaks at sentence boundaries for more natural Alexa TTS."""
+    parts = _PAUSA_SSML.split(testo)
+    return '<speak>%s</speak>' % ' <break time="250ms"/> '.join(escape(p) for p in parts if p)
+
 def risposta(testo, ascolta=None, attr=None, fine=False):
-    r = {"outputSpeech": {"type": "SSML", "ssml": "<speak>%s</speak>" % escape(testo)}, "shouldEndSession": fine}
+    r = {"outputSpeech": {"type": "SSML", "ssml": _ssml(testo)}, "shouldEndSession": fine}
     if ascolta and not fine:
-        r["reprompt"] = {"outputSpeech": {"type": "SSML", "ssml": "<speak>%s</speak>" % escape(ascolta)}}
+        r["reprompt"] = {"outputSpeech": {"type": "SSML", "ssml": _ssml(ascolta)}}
     return {"version": "1.0", "sessionAttributes": attr or {}, "response": r}
 
 # ---------- slow answers: the model keeps working in the background, the user asks "allora?" (so?) to hear it
@@ -198,24 +241,38 @@ CONSERVA = 900                                                # pending answers 
 PAROLE_ATTESA = L.PAROLE_ATTESA
 _lavori, _lock = {}, threading.Lock()
 
-def pendente(uid):
-    """The pending job of this user, if any and not older than CONSERVA."""
+def pendente(sid):
+    """The pending job for this session, if any and not older than CONSERVA."""
     with _lock:
-        lav = _lavori.get(uid)
+        lav = _lavori.get(sid)
         if lav and time.time() - lav["t"] > CONSERVA:
-            del _lavori[uid]
+            del _lavori[sid]
             return None
         return lav
 
-def scarta(uid, lav):
-    """Forget this job, but only if it is still the user's current one (another Echo may have asked since)."""
+def pendente_uid(uid):
+    """Scan for any pending job by userId (used at LaunchRequest to surface a cross-session background job)."""
     with _lock:
-        if _lavori.get(uid) is lav:
-            del _lavori[uid]
+        now = time.time()
+        expired = [k for k, v in _lavori.items() if now - v["t"] > CONSERVA]
+        for k in expired:
+            del _lavori[k]
+        return next((v for v in _lavori.values() if v.get("uid") == uid), None)
+
+def scarta(lav):
+    """Forget this job, but only if it is still the current one for its session."""
+    with _lock:
+        if _lavori.get(lav["sid"]) is lav:
+            del _lavori[lav["sid"]]
 
 def utente(d):
     return ((d.get("session") or {}).get("user") or {}).get("userId") \
         or d.get("context", {}).get("System", {}).get("user", {}).get("userId") or "anonimo"
+
+def sid_lavoro(d):
+    """Session-scoped key for _lavori: prevents collisions between simultaneous invocations from the same account."""
+    sid = (d.get("session") or {}).get("sessionId")
+    return sid if sid else utente(d)
 
 def calcola(lav):
     t0 = lav["t"]
@@ -223,21 +280,27 @@ def calcola(lav):
     memoria.imposta_persona(lav.get("persona"))
     memoria.imposta_prova(lav["uid"] == "e2e-test")
     casa.azzera_azioni()
-    try:
-        r = pulisci(ask_llm(lav["hist"], timeout=TIMEOUT_LUNGO))
-        if not r and casa.azioni_fatte():
-            r = L.t("fatto")  # the actions ran: asking again could repeat them (a toggle would undo itself)
-        elif not r:
-            log.info("risposta vuota, riprovo")
+    if lav.get("code_relay"):
+        _calcola_codice(lav)
+    else:
+        try:
+            q = lav["hist"][-1]["content"] if lav["hist"] else ""
+            log.debug("query: %.200s", q)
             r = pulisci(ask_llm(lav["hist"], timeout=TIMEOUT_LUNGO))
-        if r:
-            lav["risposta"] = r
-            lav["azioni"] = casa.azioni_fatte()
-            log.info("domanda risposta in %.1f s", time.time() - t0)
-        else:
-            lav["errore"] = "risposta vuota"
-    except Exception as e:
-        lav["errore"] = str(e)[:200]
+            if not r and casa.azioni_fatte():
+                r = L.t("fatto")  # the actions ran: asking again could repeat them (a toggle would undo itself)
+            elif not r:
+                log.info("risposta vuota, riprovo")
+                r = pulisci(ask_llm(lav["hist"], timeout=TIMEOUT_LUNGO))
+            if r:
+                log.debug("response: %.200s", r)
+                lav["risposta"] = r
+                lav["azioni"] = casa.azioni_fatte()
+                log.info("domanda risposta in %.1f s", time.time() - t0)
+            else:
+                lav["errore"] = "risposta vuota"
+        except Exception as e:
+            lav["errore"] = str(e)[:200]
     if lav["errore"]:
         log.warning("modello: %s (%.1f s)", lav["errore"], time.time() - t0)
         notifiche.notifica("errori", L.t("n_errore") % lav["errore"][:150])
@@ -248,8 +311,210 @@ def calcola(lav):
         log.warning("admin: history not saved (%s)", e)
     finally:
         lav["evento"].set()                        # whatever happens, the answer is never stuck
-    if lav["risposta"] and lav["uid"] != "e2e-test":
+    if not lav.get("code_relay") and lav["risposta"] and lav["uid"] != "e2e-test":
         impara(lav["hist"][-1]["content"], lav["risposta"])
+
+class _RelayHTTPError(RuntimeError):
+    """Relay returned a non-2xx status. Carries .http_code and .description for structured error handling."""
+    def __init__(self, code, reason, description=""):
+        msg = "relay: HTTP %d %s" % (code, reason)
+        if description:
+            msg += ": " + description
+        super().__init__(msg)
+        self.http_code = code
+        self.description = description
+
+
+def _relay_json(url, data=None, timeout=10, method=None):
+    """HTTP request to the relay service, return parsed JSON.
+    Raises _RelayHTTPError (a RuntimeError subclass) on non-2xx with .http_code/.description set."""
+    try:
+        body = json.dumps(data).encode() if data is not None else None
+        headers = {"Content-Type": "application/json"} if body else {}
+        m = method or ("POST" if body is not None else "GET")
+        req = urllib.request.Request(url, data=body, headers=headers, method=m)
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        description = ""
+        try:
+            description = json.loads(e.read()).get("description", "")
+        except Exception:
+            pass
+        raise _RelayHTTPError(e.code, e.reason, description) from e
+    except Exception as e:
+        raise RuntimeError("relay: %s" % e) from e
+
+def _relay_strumenti():
+    """Tool definition for project management, included in the LLM call when the relay is active."""
+    return [{
+        "name": "gestisci_progetti",
+        "description": (
+            "Add, remove, or list Claude Code projects. Only call this when the user explicitly asks to "
+            "manage the project list (e.g. 'add a project', 'remove project X', 'list my projects'). "
+            "Do NOT call for coding tasks or general questions."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "azione": {
+                    "type": "string",
+                    "enum": ["aggiungi", "rimuovi", "lista"],
+                    "description": "aggiungi=add new project, rimuovi=remove existing, lista=show all"
+                },
+                "nome": {
+                    "type": "string",
+                    "description": (
+                        "Project name: lowercase letters, digits, hyphens only (e.g. 'my-app', 'limpiomx'). "
+                        "Required for aggiungi and rimuovi. Convert spaces and special chars before passing."
+                    )
+                },
+                "percorso": {
+                    "type": "string",
+                    "description": (
+                        "Absolute path to the project directory on the host (e.g. 'C:/Users/marce/MyApp'). "
+                        "Optional for aggiungi when a default root is configured. Omit for rimuovi and lista."
+                    )
+                }
+            },
+            "required": ["azione"]
+        }
+    }]
+
+
+def _esegui_gestisci_progetti(argomenti):
+    """Handle the gestisci_progetti tool call: add/remove/list projects via the relay."""
+    global _proyectos_ts
+    azione = (argomenti.get("azione") or "").strip()
+    nome   = re.sub(r"[^a-z0-9_-]", "", (argomenti.get("nome") or "").strip().lower())
+    percorso = (argomenti.get("percorso") or "").strip()
+
+    if azione == "lista":
+        _proyectos_ts = 0  # force refresh so the list is always current
+        progetti = get_proyectos()
+        if not progetti:
+            return "No projects configured yet."
+        lines = ["Projects:"] + ["  %s → %s" % (k, v) for k, v in sorted(progetti.items())]
+        return "\n".join(lines)
+
+    if not nome:
+        return "Project name is required."
+
+    if azione == "aggiungi":
+        try:
+            data = _relay_json(CODE_RELAY_URL + "/projects",
+                               {"name": nome, "path": percorso or None}, timeout=10)
+            _proyectos_ts = 0
+            created = " (directory created)" if data.get("created") else ""
+            return ("Project '%s' added at %s%s. "
+                    "Say 'switch to %s' to start working on it.") % (
+                        data["name"], data["path"], created, data["name"])
+        except RuntimeError as e:
+            code = getattr(e, "http_code", None)
+            if code == 409:
+                return "A project named '%s' already exists. Use a different name or remove it first." % nome
+            if code == 400:
+                return "Cannot add project: %s" % (getattr(e, "description", None) or "invalid request")
+            return str(e)
+
+    if azione == "rimuovi":
+        try:
+            data = _relay_json(CODE_RELAY_URL + "/projects/" + nome, timeout=10, method="DELETE")
+            _proyectos_ts = 0
+            return "Project '%s' removed (was at %s)." % (nome, data.get("path", "?"))
+        except RuntimeError as e:
+            code = getattr(e, "http_code", None)
+            if code == 404:
+                return "Project '%s' not found. Use 'lista' to see available projects." % nome
+            return str(e)
+
+    return "Unknown action '%s'. Use aggiungi, rimuovi, or lista." % azione
+
+
+def get_proyectos():
+    global _proyectos_cache, _proyectos_ts
+    if CODE_RELAY_URL and time.time() - _proyectos_ts > 300:
+        try:
+            data = _relay_json(CODE_RELAY_URL + "/projects", timeout=3)
+            if isinstance(data, dict):
+                _proyectos_cache = {k.lower(): v for k, v in data.items()}
+                _proyectos_ts = time.time()
+        except Exception as e:
+            log.debug("get_proyectos: %s", e)
+    return _proyectos_cache
+
+def get_active_project(uid):
+    return _proyecto_activo.get(uid)
+
+def set_active_project(uid, name, path):
+    _proyecto_activo[uid] = {"name": name, "path": path}
+    try:
+        with open(_ACTIVE_PROJECT_FILE, "w", encoding="utf-8") as f:
+            json.dump(_proyecto_activo, f)
+    except Exception as e:
+        log.debug("save active projects: %s", e)
+
+def detecta_intento_codice(q):
+    words = re.sub(r"[^a-z ]", " ", q.lower()).split()
+    if words and words[0] in _QUESTION_WORDS:
+        return False
+    ws = set(words)
+    return bool(ws & _CODE_VERBS and ws & _CODE_NOUNS)
+
+def detecta_cambio_proyecto(q):
+    """Return (name, path) if utterance is a project-switch command, else None."""
+    q_low = q.lower().strip()
+    patterns = [
+        r"\bswitch to\s+(\w+)",
+        r"\bwork on\s+(\w+)",
+        r"\bopen\s+(\w+)\s+project",
+        r"\bchange to\s+(\w+)",
+        r"\bset project\s+(?:to\s+)?(\w+)",
+        r"\buse\s+(\w+)\s+project",
+        r"\b(\w+)\s+project\s*$",
+    ]
+    for pat in patterns:
+        m = re.search(pat, q_low)
+        if m:
+            name = m.group(1)
+            proyectos = get_proyectos()
+            if name in proyectos:
+                return (name, proyectos[name])
+            for key in proyectos:
+                if name in key or key in name:
+                    return (key, proyectos[key])
+    return None
+
+def detecta_query_proyecto(q):
+    q_low = q.lower()
+    return any(p in q_low for p in ["what project", "which project", "current project",
+                                     "what are we working", "what am i working"])
+
+def _calcola_codice(lav):
+    cmd, cwd = lav["code_cmd"], lav["code_cwd"]
+    try:
+        data = _relay_json(CODE_RELAY_URL + "/run", {"cmd": cmd, "cwd": cwd}, timeout=15)
+        job_id = data["job_id"]
+    except Exception as e:
+        lav["errore"] = str(e)
+        return
+    deadline = lav["t"] + TIMEOUT_LUNGO
+    while time.time() < deadline:
+        try:
+            result = _relay_json(CODE_RELAY_URL + "/result/" + job_id, timeout=10)
+        except Exception:
+            time.sleep(5)
+            continue
+        status = result.get("status")
+        if status == "done":
+            lav["risposta"] = pulisci(result.get("summary") or "Done.")
+            log.info("code job done in %.1f s: %s", time.time() - lav["t"], lav["risposta"][:80])
+            return
+        if status == "error":
+            lav["errore"] = result.get("error") or "Claude Code error"
+            return
+        time.sleep(5)
+    lav["errore"] = "Claude Code timed out after %ds" % int(TIMEOUT_LUNGO)
 
 # intents whose opening word Alexa removes but the model needs: it is put back ("ricordati" + "che il sabato...")
 APERTURE = {"RicordaIntent": ("ricordati", "remember"), "TiRicordiIntent": ("ti ricordi", "do you remember"),
@@ -259,24 +524,39 @@ def persona(d):
     """The personId of the voice Alexa recognised (voice profiles and skill personalization), or None."""
     return ((d.get("context") or {}).get("System", {}).get("person") or {}).get("personId")
 
-def avvia(uid, hist, chi=None):
-    lav = {"hist": hist, "evento": threading.Event(), "risposta": None, "errore": None, "t": time.time(), "uid": uid,
-           "lingua": L.attuale(), "persona": chi}
+def avvia(sid, uid, hist, chi=None):
+    lav = {"sid": sid, "hist": hist, "evento": threading.Event(), "risposta": None, "errore": None, "t": time.time(),
+           "uid": uid, "lingua": L.attuale(), "persona": chi}
     with _lock:
         for k in [k for k, v in _lavori.items() if time.time() - v["t"] > CONSERVA]:
             del _lavori[k]
-        _lavori[uid] = lav
+        _lavori[sid] = lav
     threading.Thread(target=calcola, args=(lav,), daemon=True).start()
     return lav
 
-def consegna(uid, lav, attr, inizio=""):
+def avvia_codice(sid, uid, cmd, cwd, chi=None):
+    lav = {"sid": sid, "hist": [{"role": "user", "content": cmd}],
+           "evento": threading.Event(), "risposta": None, "errore": None, "t": time.time(),
+           "uid": uid, "lingua": L.attuale(), "persona": chi,
+           "code_relay": True, "code_cmd": cmd, "code_cwd": cwd, "azioni": []}
     with _lock:
-        if _lavori.get(uid) is lav:
-            del _lavori[uid]
+        for k in [k for k, v in _lavori.items() if time.time() - v["t"] > CONSERVA]:
+            del _lavori[k]
+        _lavori[sid] = lav
+    threading.Thread(target=calcola, args=(lav,), daemon=True).start()
+    return lav
+
+def consegna(lav, attr, inizio=""):
+    with _lock:
+        if _lavori.get(lav["sid"]) is lav:
+            del _lavori[lav["sid"]]
     if lav["risposta"]:
-        nota = ("\n[%s: %s]" % (L.t("azioni"), "; ".join(lav["azioni"]))) if lav.get("azioni") else ""
-        attr["h"] = (lav["hist"] + [{"role": "assistant", "content": lav["risposta"] + nota}])[-MAXH:]
+        if not lav.get("code_relay"):
+            nota = ("\n[%s: %s]" % (L.t("azioni"), "; ".join(lav["azioni"]))) if lav.get("azioni") else ""
+            attr["h"] = (lav["hist"] + [{"role": "assistant", "content": lav["risposta"] + nota}])[-MAXH:]
         return risposta(inizio + lav["risposta"], L.t("altro"), attr)
+    if lav.get("code_relay") and lav.get("errore"):
+        return risposta("Claude Code ran into a problem: " + pulisci(lav["errore"])[:100], L.t("cosa_vuoi"), attr)
     return risposta(L.t("fallita"), L.t("cosa_vuoi"), attr)
 
 def ancora(attr, prima_volta):
@@ -284,14 +564,38 @@ def ancora(attr, prima_volta):
         return risposta(L.t("penso"), L.t("vuoi_risposta"), attr)
     return risposta(L.t("penso_ancora"), L.t("vuoi_risposta"), attr)
 
-def chiedi_risposta(uid, attr, resta):
-    lav = pendente(uid)
+def chiedi_risposta(sid, attr, resta):
+    lav = pendente(sid)
     if not lav:
         return risposta(L.t("nessuna_attesa"), L.t("cosa_vuoi"), attr)
     if lav["evento"].wait(timeout=max(resta, 0)):
-        return consegna(uid, lav, attr)
+        return consegna(lav, attr)
     return ancora(attr, False)
 
+
+def _gestisci_codice(q, uid, sid, attr, d, resta):
+    """Route code-mode voice commands. Returns a response dict, or None to fall through to the LLM."""
+    switch = detecta_cambio_proyecto(q)
+    if switch:
+        name, path = switch
+        set_active_project(uid, name, path)
+        return risposta("Now working on %s." % name, L.t("cosa_vuoi"), attr)
+    if detecta_query_proyecto(q):
+        p = get_active_project(uid)
+        pname = p["name"] if p else "no project selected"
+        return risposta("Active project: %s." % pname, L.t("cosa_vuoi"), attr)
+    if detecta_intento_codice(q):
+        p = get_active_project(uid)
+        if not p:
+            return risposta(
+                "Please set a project first. Say: switch to, followed by your project name.",
+                L.t("cosa_vuoi"), attr)
+        lav = avvia_codice(sid, uid, q, p["path"], persona(d))
+        if lav["evento"].wait(timeout=max(resta(), 0)):
+            return consegna(lav, attr)
+        log.info("code job lento: lo tengo da parte")
+        return ancora(attr, True)
+    return None
 
 def gestisci(d, t_req=None):
     t_req = t_req or time.time()
@@ -301,13 +605,14 @@ def gestisci(d, t_req=None):
     tipo = rq.get("type")
     attr = (d.get("session") or {}).get("attributes") or {}
     uid = utente(d)
+    sid = sid_lavoro(d)
     if tipo == "LaunchRequest":
-        lav = pendente(uid)
+        lav = pendente_uid(uid)
         finito = bool(lav) and lav["evento"].is_set()     # read once: the job may finish meanwhile
         if finito and lav["risposta"]:
-            return consegna(uid, lav, attr, L.t("risposta_prima"))
+            return consegna(lav, attr, L.t("risposta_prima"))
         if finito:
-            scarta(uid, lav)    # failed in the background: forget it, or a later "si'" would hear the error
+            scarta(lav)    # failed in the background: forget it, or a later "si'" would hear the error
         elif lav:
             return risposta(L.t("penso_prima"), L.t("cosa_fare"), attr)
         return risposta(L.t("benvenuto"), L.t("cosa_vuoi"), attr)
@@ -322,7 +627,7 @@ def gestisci(d, t_req=None):
         return risposta(L.t("ciao"), fine=True)
     if nome == "AMAZON.HelpIntent":
         return risposta(L.t("aiuto"), L.t("cosa_vuoi"), attr)
-    lav = pendente(uid)
+    lav = pendente(sid)
     in_sospeso = lav is not None
     q_sino = None
     if nome == "AMAZON.YesIntent" and not in_sospeso:
@@ -330,9 +635,9 @@ def gestisci(d, t_req=None):
     elif nome == "AMAZON.NoIntent" and not in_sospeso:
         q_sino = L.t("no")
     elif nome in ("AttesaIntent", "AMAZON.YesIntent"):
-        return chiedi_risposta(uid, attr, resta())
+        return chiedi_risposta(sid, attr, resta())
     if nome == "AMAZON.NoIntent" and not q_sino:
-        scarta(uid, lav)
+        scarta(lav)
         return risposta(L.t("va_bene"), L.t("cosa_vuoi"), attr)
     if nome not in ("AskIntent", "FraseBreveIntent") and nome not in APERTURE and not q_sino:
         return risposta(L.t("non_capito") + L.t("aiuto"), L.t("cosa_vuoi"), attr)
@@ -342,11 +647,15 @@ def gestisci(d, t_req=None):
         q = APERTURE[nome][1 if L.attuale() == "en" else 0] + " " + q
     if not q:
         return risposta(L.t("ripeti"), L.t("ripeti_breve"), attr)
-    if q.strip().lower().strip("?!. ") in PAROLE_ATTESA and in_sospeso:
-        return chiedi_risposta(uid, attr, resta())
-    lav = avvia(uid, (attr.get("h") or [])[-MAXH:] + [{"role": "user", "content": q}], persona(d))
+    if not q_sino and q.strip().lower().strip("?!. ") in PAROLE_ATTESA and pendente(sid):
+        return chiedi_risposta(sid, attr, resta())
+    if CODE_RELAY_URL and nome not in APERTURE:
+        _r = _gestisci_codice(q, uid, sid, attr, d, resta)
+        if _r is not None:
+            return _r
+    lav = avvia(sid, uid, (attr.get("h") or [])[-MAXH:] + [{"role": "user", "content": q}], persona(d))
     if lav["evento"].wait(timeout=max(resta(), 0)):
-        return consegna(uid, lav, attr)
+        return consegna(lav, attr)
     log.info("risposta lenta: la tengo da parte")
     return ancora(attr, True)
 
@@ -379,6 +688,28 @@ def alexa():
     return jsonify(gestisci(d, t_req))
 
 llm.avvia_controllo()
+
+
+def _warmup():
+    time.sleep(5)
+    try:
+        llm.chiedi(sistema(), [{"role": "user", "content": "hi"}], [], None, timeout=20, silenzioso=True)
+        log.info("warmup: model pre-loaded")
+    except Exception:
+        pass
+
+if llm.CONTROLLO > 0:
+    threading.Thread(target=_warmup, daemon=True, name="warmup").start()
+
+if CODE_RELAY_URL:
+    def _relay_startup_check():
+        time.sleep(3)
+        try:
+            _relay_json(CODE_RELAY_URL + "/health", timeout=3)
+            log.info("code relay: online at %s", CODE_RELAY_URL)
+        except Exception:
+            log.warning("code relay: unreachable at %s — run start_relay.bat to enable code mode", CODE_RELAY_URL)
+    threading.Thread(target=_relay_startup_check, daemon=True, name="relay-check").start()
 
 
 @app.get("/health")

@@ -346,10 +346,15 @@ def impara(domanda, risposta, chiedi):
         return []
     nuovi = []
     for v in _json_lista(uscita)[:5]:
-        if not isinstance(v, dict) or not isinstance(v.get("fatto"), str):
+        if not isinstance(v, dict):
             continue
-        sost = v.get("sostituisce") if isinstance(v.get("sostituisce"), str) and any(f["id"] == v["sostituisce"] for f in d["fatti"]) else None
-        esito, f = aggiungi(v["fatto"], v.get("persona") if isinstance(v.get("persona"), str) else "", "auto", sost)
+        fatto = v.get("fatto") or v.get("fact") or v.get("text") or ""
+        if not isinstance(fatto, str) or not fatto:
+            continue
+        persona = v.get("persona") or v.get("person") or ""
+        sost_raw = v.get("sostituisce") or v.get("replaces") or v.get("substitutes") or ""
+        sost = sost_raw if isinstance(sost_raw, str) and any(f["id"] == sost_raw for f in d["fatti"]) else None
+        esito, f = aggiungi(fatto, persona if isinstance(persona, str) else "", "auto", sost)
         if esito == "nuovo":
             nuovi.append(f["testo"])
     if nuovi:
