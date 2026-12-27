@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.5.1
+
+Interaction model: unchanged since 1.5.0 (coming from 1.4 or earlier, paste the new one: see below). No change needed in
+`.env`. If you use the bundled WhatsApp gateway, update `compose.yaml` too.
+
+- The bundled WhatsApp gateway (WAHA) may use up to 1 GB of memory instead of 512 MB: it takes almost that much just to
+  start, and could be stopped by Docker.
+- Messages guide: the real disk and memory needs of the gateway, and what happens when WhatsApp is not linked yet.
+
 ## 1.5.0
 
 **Interaction model: changed** (new openings: *manda, invia, scrivi, avvisa* in Italian, *send, text, write, notify* in

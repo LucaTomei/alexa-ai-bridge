@@ -40,7 +40,7 @@ number like WhatsApp Web:
 > Meta's official API is not supported on purpose: it writes from a business number, and more than 24 hours after a
 > person's last message it only accepts templates approved by Meta.
 
-**With the bundled WAHA** (about 750 MB of disk), in `.env`:
+**With the bundled WAHA** (1.4 GB of disk, 300-500 MB of memory), in `.env`:
 
 ```bash
 WHATSAPP_URL=http://waha:3000
@@ -88,6 +88,6 @@ name, and when a name may mean two people Alexa asks which one. *Prova* sends a 
 |---|---|
 | Alexa does not know how to send messages | no channel is set up, or no contact has a number for it; or the new interaction model was not built |
 | *HTTP 401* | wrong key or token |
-| *HTTP 422* or *Non collegato* | the WhatsApp session is not linked: **Collega con il QR** |
+| *HTTP 422* or *Non collegato* | the WhatsApp session is not linked: **Collega con il QR**. Until then WAHA takes about ten seconds to refuse a message, so Alexa says she is thinking: ask *"allora?"* |
 | *chat not found*, *bot can't initiate conversation* | that person has not pressed **Start** on the bot |
 | *ConnectionRefusedError*, *gaierror*, *Name or service not known* | wrong address, or the gateway is not running |
