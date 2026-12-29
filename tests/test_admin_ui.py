@@ -139,7 +139,7 @@ def test_memory_tab(url):
 def test_messages_tab(url):
     dom = apri(url, "messaggi")
     assert visibile(dom, "tab-messaggi") and dom.count('class="canale"') == 2 and dom.count('class="voce"') == 3
-    for testo in ("Rubrica (3)", "Anna Bianchi", "mia sorella", "+393331234567", "Collega con il QR", "WAHA · http://waha · default",
+    for testo in ("Rubrica (3)", "Anna Bianchi", "mia sorella", "+393331234567", "Collega con il QR", "Collega con il numero", "WAHA · http://waha · default",
                   "Prova Telegram", "Chi ha scritto al bot", "Rileggi e chiedi un sì"):
         assert testo in dom, testo
     assert "demo-secret" not in dom

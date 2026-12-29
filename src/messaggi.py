@@ -293,23 +293,39 @@ def stato_canale(canale):
 _QR = re.compile(r"[A-Za-z0-9+/=\s]{100,1500000}")
 
 
-def collega_whatsapp():
-    """Start the WhatsApp session if needed. {"ok": already linked, "qr": data URL of the code to scan, or None: not ready yet}."""
+_CODICE = re.compile(r"([A-Z0-9]{4})-?([A-Z0-9]{4})")
+
+
+def _codice(r, campo):
+    m = _CODICE.fullmatch(str(r.get(campo) or "").strip().upper()) if isinstance(r, dict) else None
+    return "-".join(m.groups()) if m else None
+
+
+def collega_whatsapp(numero=None, nuovo=False):
+    """Start the WhatsApp session if needed. {"ok": already linked, "qr": data URL of the code to scan, or None: not ready yet}.
+    With a number (+39...): "codice", the eight characters to type on that phone, instead of the QR code; `nuovo` starts the
+    session again, because a code lives only as long as the session waits and that time may be almost over."""
     s = stato_canale("whatsapp")
     if s["ok"] or not s["collega"]:
         return dict(s, qr=None)
     if WHATSAPP_TIPO == "evolution":
-        r = _whatsapp("/instance/connect/" + _sessione())
+        r = _whatsapp("/instance/connect/" + _sessione() + ("?number=" + numero.lstrip("+") if numero else ""))
+        if numero:
+            if isinstance(r, dict) and isinstance(r.get("pairingCodeError"), str) and r["pairingCodeError"]:
+                raise Errore(_pulito(r["pairingCodeError"], 120))
+            return dict(s, qr=None, codice=_codice(r, "pairingCode"))
         b64 = r.get("base64") if isinstance(r, dict) else None
     else:
         if s["dettaglio"] == L.t("msg_sessione_assente"):
             _whatsapp("/api/sessions", {"name": WHATSAPP_SESSIONE, "start": True})
-        elif s["dettaglio"] == "FAILED":
+        elif s["dettaglio"] == "FAILED" or (numero and nuovo and s["dettaglio"] == "SCAN_QR_CODE"):
             _whatsapp("/api/sessions/%s/restart" % _sessione(), {})
         elif s["dettaglio"] == "STOPPED":
             _whatsapp("/api/sessions/%s/start" % _sessione(), {})
-        if s["dettaglio"] != "SCAN_QR_CODE":
+        if s["dettaglio"] != "SCAN_QR_CODE" or (numero and nuovo):
             return dict(s, qr=None)       # starting: the page asks again in a moment
+        if numero:
+            return dict(s, qr=None, codice=_codice(_whatsapp("/api/%s/auth/request-code" % _sessione(), {"phoneNumber": numero.lstrip("+")}), "code"))
         r = _whatsapp("/api/%s/auth/qr" % _sessione())
         b64 = r.get("data") if isinstance(r, dict) else None
     b64 = b64.split(",", 1)[-1] if isinstance(b64, str) else ""

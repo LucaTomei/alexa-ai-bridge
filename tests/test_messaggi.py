@@ -14,6 +14,7 @@ class Gateway:
 
     def reset(self):
         self.calls, self.stato, self.errore, self.attesa, self.updates = [], "WORKING", None, 0, []
+        self.codice = "ABCD1234"
 
     def get(self, h):
         self.calls.append(("GET", h.path, None))
@@ -22,7 +23,7 @@ class Gateway:
                 return 401, {"status": 401, "error": "Unauthorized"}
             if h.path == "/instance/connectionState/casa%20mia":
                 return 200, {"instance": {"instanceName": "casa mia", "state": self.stato}}
-            return 200, {"base64": "data:image/png;base64," + QR, "code": "x"}
+            return 200, {"base64": "data:image/png;base64," + QR, "code": "x", "pairingCode": GW.codice if "?number=" in h.path else None}
         if h.headers.get("X-Api-Key") != "chiave-wa":
             return 401, {"message": "Unauthorized"}
         if h.path == "/api/sessions/default":
@@ -48,6 +49,8 @@ class Gateway:
             return 201, {"id": "true_39@c.us_AA"}
         if h.path == "/message/sendText/casa%20mia":
             return 201, {"key": {"id": "BB"}}
+        if h.path == "/api/default/auth/request-code":
+            return 201, {"code": "ABCD-1234"}
         if h.path == "/api/sessions":
             self.stato = "SCAN_QR_CODE"
         if h.path.endswith(("/start", "/restart")):
@@ -329,6 +332,38 @@ def test_link_evolution(monkeypatch):
     assert M.collega_whatsapp()["qr"] == "data:image/png;base64," + QR
     GW.stato = "open"
     assert M.collega_whatsapp()["ok"]
+
+
+def test_link_with_the_number(monkeypatch):
+    chiesto = ("POST", "/api/default/auth/request-code", {"phoneNumber": "393331234567"})
+    GW.stato = "SCAN_QR_CODE"                       # a session that may be about to end: it starts again
+    r = M.collega_whatsapp("+393331234567", nuovo=True)
+    assert r.get("codice") is None and GW.calls[-1][1] == "/api/sessions/default/restart" and chiesto not in GW.calls
+    assert M.collega_whatsapp("+393331234567")["collega"] is True and chiesto not in GW.calls      # still starting
+    GW.stato = "SCAN_QR_CODE"
+    r = M.collega_whatsapp("+393331234567")
+    assert r["codice"] == "ABCD-1234" and r["qr"] is None and GW.calls[-1] == chiesto
+    GW.stato = "WORKING"
+    assert M.collega_whatsapp("+393331234567", nuovo=True)["ok"] and not any("restart" in p for _, p, _ in GW.calls[-1:])
+    monkeypatch.setattr(M, "WHATSAPP_TIPO", "evolution"); monkeypatch.setattr(M, "WHATSAPP_SESSIONE", "casa mia")
+    GW.stato = "close"
+    assert M.collega_whatsapp("+393331234567", nuovo=True)["codice"] == "ABCD-1234"
+    assert GW.calls[-1][1] == "/instance/connect/casa%20mia?number=393331234567"
+    GW.codice = "<b>boh"                            # not a code: never shown
+    assert M.collega_whatsapp("+393331234567")["codice"] is None
+
+
+def test_link_with_the_number_from_the_page(client, caplog):
+    GW.stato = "SCAN_QR_CODE"
+    for numero in ("333 1234567", "", 5, None, "120363025246125244@g.us"):
+        r = post(client, "messaggi/collega", {"numero": numero})
+        assert r.status_code == 400 and "prefisso internazionale" in r.get_json()["errore"]
+    assert GW.calls == []
+    assert post(client, "messaggi/collega", {"numero": "+39 333 123 4567"}).get_json()["codice"] == "ABCD-1234"
+    GW.errore = (500, {"message": "rate-overlimit"})
+    r = post(client, "messaggi/collega", {"numero": "+39 333 123 4567"})
+    assert r.status_code == 502 and "rate-overlimit" in r.get_json()["errore"]
+    assert "1234567" not in caplog.text and "ABCD" not in caplog.text
 
 
 def test_who_wrote_to_the_bot():

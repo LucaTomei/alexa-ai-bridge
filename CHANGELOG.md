@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.5.2
+
+Interaction model: unchanged since 1.5.0 (coming from 1.4 or earlier, paste the new one: see below). No change needed in
+`.env`.
+
+- WhatsApp can be linked from the same phone, without scanning anything: **Collega con il numero**, in the **Messaggi** tab,
+  gives an eight-character code to type in WhatsApp ([details](docs/messages.md#whatsapp)).
+
 ## 1.5.1
 
 Interaction model: unchanged since 1.5.0 (coming from 1.4 or earlier, paste the new one: see below). No change needed in

@@ -957,7 +957,7 @@ def messaggi_elimina():
 
 @bp.post("/admin/api/messaggi/<any(verifica,collega,chat,prova):cosa>")
 def messaggi_canale(cosa):
-    """Ask a channel: is it ready, link WhatsApp (QR code), who wrote to the bot, send a test message."""
+    """Ask a channel: is it ready, link WhatsApp (QR code, or a code to type), who wrote to the bot, send a test message."""
     M = _a().messaggi
     L.imposta(_lingua())
     d = request.get_json(silent=True)
@@ -972,7 +972,12 @@ def messaggi_canale(cosa):
         if cosa == "verifica":
             return jsonify(M.stato_canale(canale))
         if cosa == "collega":
-            return jsonify(M.collega_whatsapp())
+            if "numero" not in d:
+                return jsonify(M.collega_whatsapp())
+            numero = M.numero_whatsapp(d["numero"]) if isinstance(d["numero"], str) else None
+            if not numero or "@" in numero:
+                return jsonify(errore=L.t("msg_numero")), 400
+            return jsonify(M.collega_whatsapp(numero, d.get("nuovo") is True))
         if cosa == "chat":
             return jsonify(chat=M.chat_recenti())
         M.prova(d.get("id"), canale)

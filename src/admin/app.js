@@ -199,6 +199,10 @@ const TESTI = {
     "msg.whatsapp_desc": "Scrive dal tuo numero, con un gateway che tieni acceso tu (WAHA o Evolution API).",
     "msg.telegram_desc": "Scrive un tuo bot: chi riceve deve prima aprirlo e premere Avvia.",
     "msg.collega": "Collega con il QR", "msg.qr": "Sul telefono: WhatsApp → Dispositivi collegati → Collega un dispositivo, poi inquadra il codice. Si aggiorna da solo.",
+    "msg.collega_num": "Collega con il numero", "msg.num_desc": "Se WhatsApp è su questo stesso telefono: scrivi il suo numero e ricevi un codice da digitare, senza inquadrare nulla.",
+    "msg.num": "Il tuo numero WhatsApp", "msg.num_ottieni": "Dammi il codice", "msg.num_no": "Il codice non è arrivato: aspetta un minuto e riprova, oppure usa il QR.",
+    "msg.num_come": "Apri WhatsApp → Impostazioni → Dispositivi collegati → Collega un dispositivo → Collega con numero di telefono, e scrivi questo codice. Vale un paio di minuti; poi torna qui.",
+    "msg.num_scaduto": "Codice scaduto: premi di nuovo Dammi il codice.",
     "msg.attesa": "Sto preparando il codice…", "msg.collegato": "WhatsApp è collegato.", "msg.qr_scaduto": "Tempo scaduto: premi di nuovo Collega con il QR.",
     "msg.avviso": "WAHA ed Evolution API non sono servizi ufficiali di WhatsApp: per pochi messaggi personali di solito va bene, ma WhatsApp può limitare un numero che ne manda tanti o a sconosciuti.",
     "msg.rubrica": "Rubrica (%s)", "msg.nessuno": "Nessun contatto: aggiungi la prima persona qui sopra.",
@@ -403,6 +407,10 @@ const TESTI = {
     "msg.whatsapp_desc": "Writes from your own number, through a gateway you run (WAHA or Evolution API).",
     "msg.telegram_desc": "A bot of yours writes: whoever receives must first open it and press Start.",
     "msg.collega": "Link with the QR code", "msg.qr": "On the phone: WhatsApp → Linked devices → Link a device, then scan the code. It refreshes by itself.",
+    "msg.collega_num": "Link with the number", "msg.num_desc": "If WhatsApp is on this same phone: type its number and get a code to enter, with nothing to scan.",
+    "msg.num": "Your WhatsApp number", "msg.num_ottieni": "Get the code", "msg.num_no": "The code did not arrive: wait a minute and try again, or use the QR code.",
+    "msg.num_come": "Open WhatsApp → Settings → Linked devices → Link a device → Link with phone number, and enter this code. It lasts a couple of minutes; then come back here.",
+    "msg.num_scaduto": "The code has expired: press Get the code again.",
     "msg.attesa": "Preparing the code…", "msg.collegato": "WhatsApp is linked.", "msg.qr_scaduto": "Time is up: press Link with the QR code again.",
     "msg.avviso": "WAHA and Evolution API are not official WhatsApp services: a few personal messages are usually fine, but WhatsApp can restrict a number that sends many, or to strangers.",
     "msg.rubrica": "Address book (%s)", "msg.nessuno": "No contact yet: add the first person above.",
@@ -1335,12 +1343,50 @@ function disegnaMessaggi() {
       } catch (e) { qr.hidden = true; errore(e); }
       ev.target.disabled = false;
     }, "primary") : null;
+
+    // the same without a camera: WhatsApp gives a code to type on the phone that has that number
+    const numero = el("input", { type: "tel", maxlength: "30", placeholder: "+39 333 1234567", autocomplete: "tel", "aria-label": t("msg.num") });
+    const attendi = (ms) => new Promise((ok) => setTimeout(ok, ms));
+    const conNumero = el("form", { class: "msg-numero", hidden: true, onsubmit: async (ev) => {
+      ev.preventDefault();
+      const giro = ++msgQr, invio = conNumero.querySelector("button"), mio = () => giro === msgQr && !$("#tab-messaggi").hidden;
+      const finito = (r) => { qr.hidden = true; mostra(r); if (r.ok) { conNumero.hidden = true; toast(t("msg.collegato")); } };
+      invio.disabled = true; esito.hidden = true; qr.hidden = false; qr.replaceChildren(t("msg.attesa"));
+      try {
+        let r = null, fine = Date.now() + 45000;
+        for (let primo = true; mio() && Date.now() < fine; primo = false) {
+          r = await api("POST", "messaggi/collega", { numero: numero.value, nuovo: primo });
+          if (r.ok || !r.collega || r.codice) break;
+          await attendi(2500);
+        }
+        if (!mio()) { invio.disabled = false; return; }
+        if (r.ok || !r.collega) finito(r);
+        else if (!r.codice) qr.replaceChildren(t("msg.num_no"));
+        else {
+          qr.replaceChildren(el("div", { class: "msg-codice", text: r.codice }), el("p", { class: "muted small", text: t("msg.num_come") }));
+          // the page sleeps while WhatsApp is in front: on coming back, look at the state before saying that time is up
+          fine = Date.now() + 160000;
+          for (;;) {
+            await attendi(4000);
+            if (!mio()) break;
+            const s = await api("POST", "messaggi/verifica", { canale: nome }).catch(() => null);
+            if (!mio()) break;
+            if (s && (s.ok || !s.collega)) { finito(s); break; }
+            if (Date.now() >= fine || (s && s.dettaglio === "FAILED")) { qr.replaceChildren(t("msg.num_scaduto")); break; }
+          }
+        }
+      } catch (e) { if (giro === msgQr) { qr.hidden = true; errore(e); } }
+      invio.disabled = false;
+    } }, el("p", { class: "muted small", text: t("msg.num_desc") }), numero,
+    el("button", { class: "btn small primary", type: "submit", text: t("msg.num_ottieni") }));
+    const apriNumero = bottone(t("msg.collega_num"), () => { conNumero.hidden = !conNumero.hidden; if (!conNumero.hidden) numero.focus(); });
+
     return el("div", { class: "canale" },
       el("div", { class: "canale-info" }, el("b", { text: NOMI_CANALI[nome] }), el("div", { text: t("msg." + nome + "_desc") }),
         pronto && k.dettaglio ? el("div", { text: (k.gateway === "evolution" ? "Evolution API" : "WAHA") + " · " + k.dettaglio + " · " + k.sessione }) : null),
       el("span", { class: "stato-testo " + (pronto ? "ok" : ""), text: t(pronto ? "not.configurato" : "not.non_configurato") }),
-      el("div", { class: "msg-azioni" }, pronto ? verifica : null, pronto ? collega : null,
-        el("button", { class: "link", type: "button", text: t("msg.configura"), onclick: () => apriGruppo("messaggi") })), esito, qr);
+      el("div", { class: "msg-azioni" }, pronto ? verifica : null, pronto ? collega : null, pronto && collega ? apriNumero : null,
+        el("button", { class: "link", type: "button", text: t("msg.configura"), onclick: () => apriGruppo("messaggi") })), collega ? conNumero : null, esito, qr);
   };
 
   const contatto = (c) => {

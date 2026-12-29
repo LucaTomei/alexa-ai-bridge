@@ -57,7 +57,12 @@ docker compose --profile whatsapp up -d     # or add whatsapp to COMPOSE_PROFILE
 **With a gateway you already have**, set its type, address, key and session in **Configurazione → Messaggi**. The bridge
 runs in a container: use an address it can reach (the server's LAN address, not `localhost`).
 
-Then **Messaggi** tab → **Collega con il QR**, and on the phone *WhatsApp → Linked devices → Link a device*.
+Then, in the **Messaggi** tab:
+
+- **Collega con il QR**: on the phone *WhatsApp → Linked devices → Link a device*, and scan it; or
+- **Collega con il numero**, when the page is open on the phone that has WhatsApp: type its number, get an eight-character
+  code, and enter it in *WhatsApp → Settings → Linked devices → Link a device → Link with phone number*. It lasts a couple
+  of minutes.
 
 ## Address book
 
