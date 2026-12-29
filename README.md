@@ -15,7 +15,9 @@
   <a href="docs/setup.md">Setup guide</a> ·
   <a href="docs/home-assistant.md">Home Assistant</a> ·
   <a href="docs/admin.md">Admin page</a> ·
+  <a href="docs/messages.md">Messages</a> ·
   <a href="docs/notifications.md">Notifications</a> ·
+  <a href="docs/memory.md">Memory</a> ·
   <a href="docs/security.md">Security</a> ·
   <a href="docs/lessons-learned.md">Lessons learned</a> ·
   <a href="CHANGELOG.md">Changelog</a>
@@ -28,11 +30,13 @@ DeepSeek, Grok, Llama or Qwen. Use a cloud API or run a model locally with Ollam
 
 It is a small self-hosted web service plus an Alexa custom skill. You get real back-and-forth conversations, not
 canned commands. The assistant remembers what you said, searches the web when a question needs fresh data, and
-can read and control your home through Home Assistant within strict limits that the service enforces.
+can read and control your home through Home Assistant within strict limits that the service enforces. It can also write
+to your family on WhatsApp and Telegram, and tell your phone when something worth knowing happens.
 
 > 🗣️ *"Alexa, apri cervellone."* — 🔊 *"Dimmi pure."*<br>
 > 🗣️ *"Che tempo fa domani?"* — 🔊 *"Domani sole al mattino, nuvole dal pomeriggio e massima di 21 gradi."*<br>
-> 🗣️ *"Accendi la luce dello stanzino."* — 🔊 *"Fatto."* — 🗣️ *"Spegnila."* — 🔊 *"Spenta."*
+> 🗣️ *"Accendi la luce dello stanzino."* — 🔊 *"Fatto."* — 🗣️ *"Spegnila."* — 🔊 *"Spenta."*<br>
+> 🗣️ *"Manda un messaggio ad Anna: arrivo tardi."* — 🔊 *"Scrivo ad Anna su WhatsApp: arrivo tardi. Va bene?"* — 🗣️ *"Sì."* — 🔊 *"Inviato."*
 
 The assistant speaks **Italian and English**: it answers in the language each Echo speaks, so one skill can serve
 both (both interaction models are included), and the admin page has an IT / EN switch too.
@@ -50,6 +54,16 @@ These are real conversations in the Alexa developer console simulator, which sen
 | <img src="docs/images/demo-web.png" width="300" alt="Web search"> | <img src="docs/images/demo-home.png" width="300" alt="Home control"> |
 
 <sub>The last two were re-rendered from the real answers of the end-to-end test, with personal details removed.</sub>
+
+## Messages and notifications
+
+| 💬 Messages by voice | 🔔 Notifications on your phone |
+|:---:|:---:|
+| <img src="docs/images/phone-messages.png" width="300" alt="Messages tab on a phone: WhatsApp and Telegram ready"> | <img src="docs/images/phone-notifications.png" width="300" alt="Notifications tab on a phone: which events to be told about"> |
+| Dictate a message for **WhatsApp** or **Telegram**: Alexa reads it back and sends it only after your *yes*, only to the people in your address book. WhatsApp is linked with a QR code, or with a code to type on the same phone. | *"Blocked: the model asked to unlock the front door"*, *"the model is out of credit, the fallback one is answering"*, *"message sent to Anna"*. On the **Home Assistant app**, **Telegram**, **ntfy**, **Gotify** or a **webhook**. |
+| [Set it up](docs/messages.md) | [Set them up](docs/notifications.md) |
+
+<sub>The admin page, with demo data.</sub>
 
 ## Features
 
@@ -125,6 +139,8 @@ flowchart LR
     S -->|Anthropic or<br/>OpenAI-compatible API| M["🤖 Any AI model"]
     S -. web search .-> W["🌐 native · SearXNG<br/>Brave · Tavily"]
     S -->|REST API, restricted| H["🏠 Home Assistant"]
+    S -. after your yes .-> W2["💬 WhatsApp · Telegram"]
+    S -. notifications .-> N["🔔 your phone"]
     S -->|SSML answer| A
 ```
 

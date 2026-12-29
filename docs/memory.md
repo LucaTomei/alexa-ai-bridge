@@ -10,6 +10,8 @@ Everything is in the admin page, **Memoria** tab: what it knows, fact by fact (e
 voices, the last exchanges it reads again, and every setting. Each setting can also go in `.env`
 ([reference](setup.md#configuration-reference)).
 
+<p align="center"><img src="images/admin-memory.png" width="85%" alt="Memory tab: settings and what it knows"></p>
+
 ## What it remembers
 
 | | How | Setting |

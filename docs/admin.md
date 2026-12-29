@@ -29,6 +29,11 @@ English: the **IT / EN** switch is at the top of every page (the first time, it 
   <img src="images/admin-conversations.png" width="49%" alt="Admin page: conversations">
   <img src="images/admin-settings.png" width="49%" alt="Admin page: settings">
 </p>
+<p align="center">
+  <img src="images/admin-messages.png" width="49%" alt="Admin page: messages by voice">
+  <img src="images/admin-notifications.png" width="49%" alt="Admin page: notifications">
+</p>
+<p align="center"><img src="images/admin-memory.png" width="49%" alt="Admin page: memory"></p>
 
 ## Turn it on
 

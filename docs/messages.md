@@ -9,6 +9,8 @@ Everything is in the admin page, **Messaggi** tab: on/off, the spoken yes, the s
 each channel, the QR code that links WhatsApp, and the address book. Addresses and keys are in **Configurazione**, group
 **Messaggi**; each setting can also go in `.env` ([reference](setup.md#configuration-reference)).
 
+<p align="center"><img src="images/admin-messages.png" width="85%" alt="Messages tab: settings, channels and address book"></p>
+
 It only sends: answers arrive on your phone as usual, Alexa does not read them.
 
 ## Telegram

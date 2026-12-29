@@ -4,11 +4,14 @@ Optional. A short message on your phone (or wherever you like) when something wo
 
 > 🔔 *Bloccato: il modello ha chiesto lock.unlock lock.front_door, non è permesso.*<br>
 > 🔔 *Eseguito dopo il tuo sì: cover.close_cover su Tutte le tapparelle.*<br>
+> 🔔 *Messaggio WhatsApp inviato a Anna Bianchi.*<br>
 > 🔔 *Automazione creata a voce: 'Luce cucina al mattino' (alle 07:05, solo lun, mer, ven: light.turn_on Luce cucina).*
 
 Everything is set from the admin page: the **Notifiche** tab chooses the events and the Home Assistant app, sends a
 test notification and shows the latest ones with their result; tokens and addresses are in **Configurazione**, group
 **Notifiche**. Each setting can also go in `.env` ([reference](setup.md#configuration-reference)).
+
+<p align="center"><img src="images/admin-notifications.png" width="85%" alt="Notifications tab: events, channels and the latest notifications"></p>
 
 ## Events
 
